@@ -6,5 +6,47 @@
     "license": "AGPL-3.0-or-later",
     "author": "Fleetbase Pte Ltd <hello@fleetbase.io>",
     "engine": "package.json",
-    "api": "composer.json"
+    "api": "composer.json",
+    "compat": {
+        "console": ">=0.9.0 <1.0.0",
+        "api": "^2.0"
+    },
+    "listing": {
+        "subtitle": "Store and share Fleetbase data in Solid pods",
+        "description": "docs/listing.md",
+        "promotional_text": "Link a Solid WebID to your organization, manage your pod from the console and export Fleet-Ops records to it as linked data you control.",
+        "category": "collaboration-and-communication-tools",
+        "tags": [
+            "solid",
+            "solid-protocol",
+            "linked-data",
+            "rdf",
+            "data-sharing"
+        ],
+        "languages": [
+            "en"
+        ],
+        "icon": "cubes",
+        "hosting": "both",
+        "copyright": "Fleetbase Pte Ltd",
+        "links": {
+            "website": "https://fleetbase.io",
+            "repo": "https://github.com/fleetbase/solid",
+            "support": "https://github.com/fleetbase/fleetbase/discussions",
+            "privacy": "https://fleetbase.io/privacy",
+            "terms": "https://fleetbase.io/terms"
+        },
+        "highlights": [
+            "Sign in with your Solid WebID through Solid-OIDC",
+            "Browse your pod, create folders and delete files from the console",
+            "Export vehicles, drivers, contacts and orders to your pod as Turtle",
+            "Write access checked before anything is written to the pod"
+        ],
+        "setup_steps": [
+            "An admin opens Admin, then Solid Protocol, then Solid Server Config",
+            "Set the Solid server host, port and TLS, and save",
+            "Open Solid from the console header and sign in with your WebID",
+            "Open Data to browse your pod, or import your Fleet-Ops records into it"
+        ]
+    }
 }
