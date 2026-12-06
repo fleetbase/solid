@@ -1,0 +1,155 @@
+name: Registry Publish
+
+# Publishes a tagged release to the Fleetbase Extensions Registry (https://registry.fleetbase.io)
+# and to the QA registry (https://registry.qa.fleetbase.io), with ready-built console files, so a
+# Fleetbase that ships this extension loads its console half from the registry and does not
+# rebuild the console. Both registries get the same archives, built once.
+#
+# The ready-built files come from a console build that has this engine installed. The job checks
+# out fleetbase/fleetbase at its latest release (or the `fleetbase` input), installs the engine
+# into its console, builds the console once, and `flb build --prebuilt` takes the engine's files
+# out of that build.
+#
+# It signs in with trusted publishing, so there is no secret: the registry trades the job's
+# GitHub OIDC token for a short-lived token that can only publish this extension. That needs a
+# trusted publisher on the listing, on each registry (Studio → Access): this repository, workflow
+# `registry.yml`, refs `refs/tags/v*`. The job has to stay in this file. The registry matches the
+# workflow file of this repository, so a reusable workflow in another repository would not match.
+#
+# A pull request that changes this file runs everything except the publish, as a rehearsal.
+# workflow_dispatch is the recovery path: run it from the tag ("Use workflow from: Tags"). Its
+# `registry` input publishes to one registry only, for a version the other already has.
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['.github/workflows/registry.yml']
+  workflow_dispatch:
+    inputs:
+      fleetbase:
+        description: 'fleetbase/fleetbase tag or branch whose console the files are built with. Default: its latest release.'
+        required: false
+      registry:
+        description: 'Which registry to publish to.'
+        type: choice
+        options: [both, production, qa]
+        default: both
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: registry-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: 22.x
+  PNPM_VERSION: 11.0.9
+
+jobs:
+  publish:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: extension
+
+      - name: Read the version
+        id: version
+        working-directory: extension
+        run: |
+          version="$(node -p "require('./extension.json').version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match extension.json version $version."
+            exit 1
+          fi
+
+      - name: Pick the Fleetbase release to build with
+        id: fleetbase
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.fleetbase }}
+        run: |
+          ref="${REQUESTED:-$(gh api repos/fleetbase/fleetbase/releases/latest --jq .tag_name)}"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Building with fleetbase/fleetbase@$ref" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: fleetbase/fleetbase
+          ref: ${{ steps.fleetbase.outputs.ref }}
+          path: fleetbase
+          sparse-checkout: console
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Install the Fleetbase CLI
+        run: npm install --global --no-audit --no-fund "@fleetbase/cli@^2"
+
+      - name: Pack the engine
+        working-directory: extension
+        run: flb build
+
+      # Every package the console and the engine depend on is on the public npm registry,
+      # so no .npmrc is written.
+      - name: Install the console with this engine
+        working-directory: fleetbase/console
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm add "$GITHUB_WORKSPACE/extension/.fleetbase/build/$VERSION/engine-$VERSION.tgz" --config.ignore-workspace-root-check=true
+
+      # FLEETBASE_HOST_MODULES makes the build list the modules the console provides, which is
+      # how the ready-built files know what they can leave to it.
+      - name: Build the console
+        working-directory: fleetbase/console
+        env:
+          FLEETBASE_HOST_MODULES: 1
+        run: pnpm exec ember build --environment=production --output-path="$RUNNER_TEMP/console-dist"
+
+      - name: Take the engine's ready-built files out of the console build
+        id: prebuilt
+        working-directory: extension
+        run: flb build --prebuilt --console "$GITHUB_WORKSPACE/fleetbase/console" --console-dist "$RUNNER_TEMP/console-dist"
+
+      - name: Keep the release archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ steps.version.outputs.version }}
+          path: extension/.fleetbase/build/${{ steps.version.outputs.version }}/
+          include-hidden-files: true
+          retention-days: 14
+
+      - name: Publish to registry.fleetbase.io
+        if: github.event_name != 'pull_request' && inputs.registry != 'qa'
+        uses: fleetbase/fleetbase-cli/action@v2.0.1
+        with:
+          path: extension
+          node-version: ''
+          args: --no-build
+
+      # Also runs when the publish above failed (a re-run for a version production already has), so
+      # one registry never holds the other back. The job still fails when either publish does.
+      - name: Publish to registry.qa.fleetbase.io
+        if: ${{ !cancelled() && steps.prebuilt.outcome == 'success' && github.event_name != 'pull_request' && inputs.registry != 'production' }}
+        uses: fleetbase/fleetbase-cli/action@v2.0.1
+        with:
+          path: extension
+          registry: https://registry.qa.fleetbase.io
+          node-version: ''
+          args: --no-build
