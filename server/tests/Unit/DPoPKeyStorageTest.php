@@ -137,7 +137,7 @@ class DPoPKeyStorageTest extends TestCase
             (string) base64_decode(strtr(explode('.', $proof)[0], '-_', '+/'), true),
             true
         );
-        $this->assertSame($keyPair->publicJwk(), $header['jwk']);
+        $this->assertSame($keyPair->publicJwk() + ['alg' => 'RS256'], $header['jwk']);
 
         $this->assertFileExists($this->privatePath());
         $this->assertFileDoesNotExist($this->publicPath(), 'The exposed copy must be deleted.');

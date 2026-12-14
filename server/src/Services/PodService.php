@@ -2,740 +2,410 @@
 
 namespace Fleetbase\Solid\Services;
 
+use EasyRdf\Graph;
+use Fleetbase\Solid\Exceptions\PodException;
 use Fleetbase\Solid\Models\SolidIdentity;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 
+/**
+ * Reads and writes the signed-in identity's pod.
+ *
+ * Every path the console sends is relative to the pod root (`vehicles/`, `vehicles/V-1.ttl`).
+ * resolveUrl() turns it into an absolute URL and refuses anything that would leave the pod,
+ * so a crafted path cannot reach another pod on the same server.
+ *
+ * Containers are read as RDF (EasyRdf). The earlier regex parser only saw the first object of
+ * an `ldp:contains` list and returned the relative IRIs Community Solid Server writes
+ * (`<profile/>`) as if they were URLs, so folders could not be opened.
+ */
 class PodService
 {
-    /**
-     * Create a new pod with 401 error handling.
-     */
-    public function createPod(SolidIdentity $identity, string $name, ?string $description = null): array
-    {
-        try {
-            // Get profile data
-            $profile = $this->getProfileData($identity);
-            $webId   = $profile['webid'];
+    public const LDP          = 'http://www.w3.org/ns/ldp#';
+    public const PIM_STORAGE  = 'http://www.w3.org/ns/pim/space#storage';
+    public const POSIX        = 'http://www.w3.org/ns/posix/stat#';
+    public const DC_MODIFIED  = 'http://purl.org/dc/terms/modified';
+    public const FOAF_NAME    = 'http://xmlns.com/foaf/0.1/name';
+    public const VCARD_FN     = 'http://www.w3.org/2006/vcard/ns#fn';
+    public const SOLID_ISSUER = 'http://www.w3.org/ns/solid/terms#oidcIssuer';
 
-            // Extract storage location from WebID
-            $storageUrl = $this->getStorageUrlFromWebId($webId);
+    /** Largest file the console previews inline, in bytes. */
+    public const PREVIEW_LIMIT = 262144;
 
-            Log::info('[INFERRED STORAGE FROM WEBID]', [
-                'webid'       => $webId,
-                'storage_url' => $storageUrl,
-            ]);
-
-            // Test the storage location first
-            $isValidStorage = $this->testStorageLocation($identity, $storageUrl);
-
-            if (!$isValidStorage) {
-                throw new \Exception("Storage location {$storageUrl} is not accessible. Please check your permissions.");
-            }
-
-            // Create the pod with multiple methods
-            return $this->createPodInStorage($identity, $storageUrl, $name, $description);
-        } catch (\Throwable $e) {
-            Log::error('[CREATE POD ERROR]', [
-                'name'  => $name,
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-            throw $e;
-        }
-    }
+    /** @var array<string, array<string, mixed>> Profiles read in this request, by WebID. */
+    private array $profiles = [];
 
     /**
-     * Extract storage URL from WebID.
-     */
-    private function getStorageUrlFromWebId(string $webId): string
-    {
-        $parsed = parse_url($webId);
-
-        if ($parsed === false || !isset($parsed['scheme'], $parsed['host'])) {
-            throw new \InvalidArgumentException("Invalid WebID format: {$webId}");
-        }
-
-        $baseUrl = $parsed['scheme'] . '://' . $parsed['host'];
-
-        if (isset($parsed['port'])) {
-            $baseUrl .= ':' . $parsed['port'];
-        }
-
-        // Extract username from path like /test/profile/card#me
-        $path = $parsed['path'];
-        if (preg_match('/^\/([^\/]+)\//', $path, $matches)) {
-            $username = $matches[1];
-
-            return $baseUrl . '/' . $username . '/';
-        }
-
-        return $baseUrl . '/';
-    }
-
-    /**
-     * Test if storage location is accessible.
-     */
-    private function testStorageLocation(SolidIdentity $identity, string $storageUrl): bool
-    {
-        try {
-            $response = $identity->request('head', $storageUrl);
-
-            Log::info('[STORAGE TEST]', [
-                'storage_url' => $storageUrl,
-                'status'      => $response->status(),
-                'headers'     => $response->headers(),
-            ]);
-
-            if (!$response->successful()) {
-                return false;
-            }
-
-            // Parse WAC-Allow for user rights
-            $wac = $response->header('WAC-Allow');
-            if ($wac && preg_match('/user="([^"]+)"/', $wac, $m)) {
-                $perms    = $m[1]; // e.g., read write append control
-                $hasWrite = str_contains($perms, 'write') || str_contains($perms, 'append');
-                if (!$hasWrite) {
-                    Log::warning('[STORAGE NOT WRITABLE]', ['wac_allow' => $wac]);
-                    // Still return true so we can attempt creation – CSS sometimes omits full perms here,
-                    // but the 401 will be handled and logged later if writes are truly blocked.
-                }
-            }
-
-            return true;
-        } catch (\Throwable $e) {
-            Log::error('[STORAGE TEST FAILED]', ['storage_url' => $storageUrl, 'error' => $e->getMessage()]);
-
-            return false;
-        }
-    }
-
-    /**
-     * Create pod in storage location with multiple methods.
-     */
-    private function createPodInStorage(SolidIdentity $identity, string $storageUrl, string $name, ?string $description = null): array
-    {
-        $podSlug = Str::slug($name);
-        $podUrl  = rtrim($storageUrl, '/') . '/' . $podSlug . '/';
-
-        Log::info('[CREATING POD]', ['name' => $name, 'storage_url' => $storageUrl, 'pod_url' => $podUrl]);
-
-        $metadata = $this->generatePodMetadata($name, $description);
-
-        // ---- Method 1: POST to parent (recommended) ----
-        try {
-            $response = $identity->request('post', $storageUrl, $metadata, [
-                'headers' => [
-                    'Content-Type'   => 'text/turtle',
-                    'Slug'           => $podSlug,
-                    'Link'           => '<http://www.w3.org/ns/ldp#BasicContainer>; rel="type"',
-                    'If-None-Match'  => '*',
-                    'Prefer'         => 'return=representation',
-                ],
-            ]);
-
-            Log::info('[POST WITH METADATA RESPONSE]', [
-                'storage_url' => $storageUrl,
-                'status'      => $response->status(),
-                'response'    => $response->body(),
-            ]);
-
-            if ($response->successful() || in_array($response->status(), [201, 202, 204])) {
-                $location = $response->header('Location') ?: $podUrl;
-
-                return [
-                    'id'          => $podSlug,
-                    'name'        => $name,
-                    'url'         => $location,
-                    'description' => $description,
-                    'created_at'  => now()->toISOString(),
-                    'type'        => 'container',
-                    'status'      => 'created',
-                    'method'      => 'post_metadata',
-                ];
-            }
-        } catch (\Throwable $e) {
-            Log::warning('[POST METADATA METHOD FAILED]', ['error' => $e->getMessage()]);
-        }
-
-        // ---- Method 2: POST to parent with empty body (server may auto-assign metadata) ----
-        try {
-            $response = $identity->request('post', $storageUrl, '', [
-                'headers' => [
-                    'Content-Type'   => 'text/turtle',
-                    'Slug'           => $podSlug,
-                    'Link'           => '<http://www.w3.org/ns/ldp#BasicContainer>; rel="type"',
-                    'If-None-Match'  => '*',
-                ],
-            ]);
-
-            Log::info('[POST EMPTY BODY RESPONSE]', [
-                'storage_url' => $storageUrl,
-                'status'      => $response->status(),
-                'response'    => $response->body(),
-            ]);
-
-            if ($response->successful() || in_array($response->status(), [201, 202, 204])) {
-                $location = $response->header('Location') ?: $podUrl;
-
-                return [
-                    'id'          => $podSlug,
-                    'name'        => $name,
-                    'url'         => $location,
-                    'description' => $description,
-                    'created_at'  => now()->toISOString(),
-                    'type'        => 'container',
-                    'status'      => 'created',
-                    'method'      => 'post_empty',
-                ];
-            }
-        } catch (\Throwable $e) {
-            Log::warning('[POST EMPTY METHOD FAILED]', ['error' => $e->getMessage()]);
-        }
-
-        // ---- Method 3: PUT directly to the container URL (fallback) ----
-        try {
-            $response = $identity->request('put', $podUrl, $metadata, [
-                'headers' => [
-                    'Content-Type'   => 'text/turtle',
-                    'Link'           => '<http://www.w3.org/ns/ldp#BasicContainer>; rel="type"',
-                    'If-None-Match'  => '*',
-                ],
-            ]);
-
-            Log::info('[PUT WITH METADATA RESPONSE]', [
-                'pod_url'  => $podUrl,
-                'status'   => $response->status(),
-                'response' => $response->body(),
-            ]);
-
-            if ($response->successful() || in_array($response->status(), [201, 202, 204])) {
-                return [
-                    'id'          => $podSlug,
-                    'name'        => $name,
-                    'url'         => $podUrl,
-                    'description' => $description,
-                    'created_at'  => now()->toISOString(),
-                    'type'        => 'container',
-                    'status'      => 'created',
-                    'method'      => 'put_metadata',
-                ];
-            }
-        } catch (\Throwable $e) {
-            Log::warning('[PUT METADATA METHOD FAILED]', ['error' => $e->getMessage()]);
-        }
-
-        // Final safety
-        throw new \Exception('All pod creation methods failed. If you have CSS credentials configured, there may be an issue with the account management API. Otherwise, please set up CSS credentials for pod creation.');
-    }
-
-    /**
-     * Get all pods for a user.
-     */
-    public function getUserPods(SolidIdentity $identity): array
-    {
-        try {
-            $profile    = $this->getProfileData($identity);
-            $storageUrl = $this->getStorageUrlFromWebId($profile['webid']);
-
-            $pods = [];
-
-            // Get the main storage pod
-            try {
-                $podResponse = $identity->request('get', $storageUrl);
-                if ($podResponse->successful()) {
-                    $podData = $this->parsePodData($storageUrl, $podResponse->body());
-                    $pods[]  = $podData;
-                }
-            } catch (\Throwable $e) {
-                Log::warning('[STORAGE POD FETCH WARNING]', [
-                    'storage_url' => $storageUrl,
-                    'error'       => $e->getMessage(),
-                ]);
-            }
-
-            // Get containers within storage
-            $containers = $this->getContainers($identity, [$storageUrl]);
-            $pods       = array_merge($pods, $containers);
-
-            return $pods;
-        } catch (\Throwable $e) {
-            Log::error('[GET USER PODS ERROR]', [
-                'error' => $e->getMessage(),
-            ]);
-            throw $e;
-        }
-    }
-
-    /**
-     * Get pod contents.
-     */
-    public function getPodContents(SolidIdentity $identity, string $podIdOrUrl): array
-    {
-        try {
-            // If it's a URL (starts with http), use it directly
-            // Otherwise, look it up as a pod ID (for backward compatibility)
-            if (str_starts_with($podIdOrUrl, 'http://') || str_starts_with($podIdOrUrl, 'https://')) {
-                $podUrl = $podIdOrUrl;
-            } else {
-                // Find the pod URL by ID (old multi-pod architecture)
-                $pods = $this->getUserPods($identity);
-                $pod  = collect($pods)->firstWhere('id', $podIdOrUrl);
-
-                if (!$pod) {
-                    throw new \Exception('Pod not found');
-                }
-
-                $podUrl = $pod['url'];
-            }
-
-            $response = $identity->request('get', $podUrl);
-
-            if (!$response->successful()) {
-                throw new \Exception('Failed to fetch pod contents');
-            }
-
-            return $this->parseContainerContents($response->body());
-        } catch (\Throwable $e) {
-            Log::error('[GET POD CONTENTS ERROR]', [
-                'pod_id_or_url' => $podIdOrUrl,
-                'error'         => $e->getMessage(),
-            ]);
-            throw $e;
-        }
-    }
-
-    /**
-     * Delete a pod.
-     */
-    public function deletePod(SolidIdentity $identity, string $podId): bool
-    {
-        try {
-            // Find the pod URL by ID
-            $pods = $this->getUserPods($identity);
-            $pod  = collect($pods)->firstWhere('id', $podId);
-
-            if (!$pod) {
-                throw new \Exception('Pod not found');
-            }
-
-            $podUrl = $pod['url'];
-
-            // Delete the pod container
-            $response = $identity->request('delete', $podUrl);
-
-            $success = $response->successful();
-
-            Log::info('[POD DELETED]', [
-                'pod_id'  => $podId,
-                'url'     => $podUrl,
-                'success' => $success,
-            ]);
-
-            return $success;
-        } catch (\Throwable $e) {
-            Log::error('[DELETE POD ERROR]', [
-                'pod_id' => $podId,
-                'error'  => $e->getMessage(),
-            ]);
-            throw $e;
-        }
-    }
-
-    /**
-     * Get profile data.
+     * The identity's WebID profile: name, email, storage locations and OIDC issuer.
+     *
+     * @return array{webid: string, name: ?string, email: ?string, storage_locations: list<string>, oidc_issuer: ?string, pod_url: string}
      */
     public function getProfileData(SolidIdentity $identity): array
     {
         $webId = $identity->getWebId();
         if (!$webId) {
-            throw new \Exception('No WebID is available for this identity');
+            throw new PodException('This Solid identity has no WebID. Sign in to Solid again.', 409, 'solid_unauthenticated');
         }
 
-        // IMPORTANT: fetch the *document* (strip #me)
+        if (isset($this->profiles[$webId])) {
+            return $this->profiles[$webId];
+        }
+
+        // The WebID names a person inside the profile document: fetch the document.
         $profileDoc = explode('#', $webId, 2)[0];
+        $response   = $identity->request('get', $profileDoc, [], ['headers' => ['Accept' => 'text/turtle']]);
 
-        $profileResponse = $identity->request('get', $profileDoc, [], [
-            'headers' => [
-                'Accept' => 'text/turtle, application/ld+json;q=0.9, */*;q=0.1',
-            ],
-        ]);
-
-        if (!$profileResponse->successful()) {
-            throw new \Exception('Failed to fetch profile');
+        if (!$response->successful()) {
+            throw new PodException('Your Solid profile could not be read (HTTP ' . $response->status() . ').', 502);
         }
 
-        return [
-            'webid'          => $webId,
-            'profile_data'   => $profileResponse->body(),
-            'parsed_profile' => $this->parseProfile($profileResponse->body()),
-        ];
-    }
+        $graph  = $this->parseTurtle($response->body(), $profileDoc);
+        $person = $graph->resource($webId);
 
-    /**
-     * Parse profile data.
-     */
-    private function parseProfile(string $profileData): array
-    {
-        $parsed = [
-            'name'              => null,
-            'email'             => null,
-            'storage_locations' => [],
-            'inbox'             => null,
-        ];
-
-        // Parse storage locations with multiple patterns
-        $storagePatterns = [
-            '/pim:storage\s+<([^>]+)>/',
-            '/solid:storageQuota\s+<([^>]+)>/',
-            '/(\w+:)?storage\w*\s+<([^>]+)>/',
-            '/ldp:contains\s+<([^>]+)>/', // Sometimes storage is listed as contained resources
-        ];
-
-        foreach ($storagePatterns as $pattern) {
-            if (preg_match_all($pattern, $profileData, $matches)) {
-                $urls                        = isset($matches[2]) ? $matches[2] : $matches[1];
-                $parsed['storage_locations'] = array_merge($parsed['storage_locations'], $urls);
-            }
+        $storage = [];
+        foreach ($person->allResources('<' . self::PIM_STORAGE . '>') as $resource) {
+            $storage[] = $resource->getUri();
         }
 
-        $parsed['storage_locations'] = array_unique($parsed['storage_locations']);
-
-        // Parse name with multiple patterns
-        $namePatterns = [
-            '/foaf:name\s+"([^"]+)"/',
-            '/foaf:name\s+\'([^\']+)\'/',
-            '/vcard:fn\s+"([^"]+)"/',
-            '/schema:name\s+"([^"]+)"/',
-        ];
-
-        foreach ($namePatterns as $pattern) {
-            if (preg_match($pattern, $profileData, $matches)) {
-                $parsed['name'] = $matches[1];
+        $email = null;
+        foreach (['<http://xmlns.com/foaf/0.1/mbox>', '<http://www.w3.org/2006/vcard/ns#hasEmail>'] as $property) {
+            $value = $person->get($property);
+            if ($value) {
+                $email = preg_replace('/^mailto:/', '', (string) ($value instanceof \EasyRdf\Resource ? $value->getUri() : $value));
                 break;
             }
         }
 
-        // Parse email with multiple patterns
-        $emailPatterns = [
-            '/foaf:mbox\s+<mailto:([^>]+)>/',
-            '/vcard:hasEmail\s+<mailto:([^>]+)>/',
-            '/schema:email\s+"([^"]+)"/',
-        ];
+        $name   = $person->get('<' . self::FOAF_NAME . '>') ?? $person->get('<' . self::VCARD_FN . '>');
+        $issuer = $person->getResource('<' . self::SOLID_ISSUER . '>');
 
-        foreach ($emailPatterns as $pattern) {
-            if (preg_match($pattern, $profileData, $matches)) {
-                $parsed['email'] = $matches[1];
-                break;
-            }
-        }
-
-        // Parse inbox
-        if (preg_match('/ldp:inbox\s+<([^>]+)>/', $profileData, $matches)) {
-            $parsed['inbox'] = $matches[1];
-        }
-
-        Log::info('[PARSED PROFILE]', [
-            'storage_locations_count' => count($parsed['storage_locations']),
-            'storage_locations'       => $parsed['storage_locations'],
-            'name'                    => $parsed['name'],
-            'email'                   => $parsed['email'],
-        ]);
-
-        return $parsed;
-    }
-
-    /**
-     * Parse pod data from response.
-     */
-    private function parsePodData(string $url, string $content): array
-    {
-        $name = $this->extractPodName($url);
-        $id   = Str::slug($name);
-
-        return [
-            'id'            => $id,
-            'name'          => $name,
-            'url'           => $url,
-            'type'          => 'storage',
-            'containers'    => $this->parseContainerContents($content),
-            'size'          => strlen($content),
-            'last_modified' => now()->toISOString(),
+        return $this->profiles[$webId] = [
+            'webid'             => $webId,
+            'name'              => $name !== null ? (string) $name : null,
+            'email'             => $email,
+            'storage_locations' => $storage,
+            'oidc_issuer'       => $issuer?->getUri(),
+            'pod_url'           => $storage[0] ?? $this->getPodUrlFromWebId($webId),
         ];
     }
 
     /**
-     * Extract pod name from URL.
+     * The pod root for a WebID that does not advertise `pim:storage`.
+     *
+     * Community Solid Server puts the profile at `<pod>/profile/card#me`, so the pod is the
+     * WebID's path with `profile/card…` removed.
      */
-    private function extractPodName(string $url): string
+    public function getPodUrlFromWebId(string $webId): string
     {
-        $parts = explode('/', rtrim($url, '/'));
+        $parsed = parse_url($webId);
 
-        return end($parts) ?: 'Root Storage';
+        if ($parsed === false || !isset($parsed['scheme'], $parsed['host'])) {
+            throw new PodException("The WebID {$webId} is not a URL.", 422);
+        }
+
+        $path    = $parsed['path'] ?? '/';
+        $podPath = preg_match('#/profile/card$#', $path) ? (string) preg_replace('#profile/card$#', '', $path) : '/';
+        $podUrl  = $parsed['scheme'] . '://' . $parsed['host'] . (isset($parsed['port']) ? ':' . $parsed['port'] : '');
+
+        return $podUrl . $podPath;
     }
 
     /**
-     * Get containers within storage locations.
+     * Turn a pod-relative path into an absolute URL inside the pod.
+     *
+     * @throws PodException when the path leaves the pod
      */
-    private function getContainers(SolidIdentity $identity, array $storageLocations): array
+    public function resolveUrl(string $podUrl, ?string $path, bool $isFolder = false): string
     {
-        $containers = [];
+        $podUrl = rtrim($podUrl, '/') . '/';
+        $path   = trim(str_replace('\\', '/', (string) $path));
 
-        foreach ($storageLocations as $storageUrl) {
-            try {
-                $response = $identity->request('get', $storageUrl);
-                if ($response->successful()) {
-                    $containerUrls = $this->parseContainerUrls($response->body());
-
-                    foreach ($containerUrls as $containerUrl) {
-                        $containers[] = [
-                            'id'     => Str::slug($this->extractPodName($containerUrl)),
-                            'name'   => $this->extractPodName($containerUrl),
-                            'url'    => $containerUrl,
-                            'type'   => 'container',
-                            'parent' => $storageUrl,
-                        ];
-                    }
-                }
-            } catch (\Throwable $e) {
-                Log::warning('[GET CONTAINERS WARNING]', [
-                    'storage_url' => $storageUrl,
-                    'error'       => $e->getMessage(),
-                ]);
+        // Accept an absolute URL only when it is inside the pod.
+        if (preg_match('#^https?://#i', $path)) {
+            if (!str_starts_with($path, $podUrl)) {
+                throw new PodException('That location is outside your pod.', 422);
             }
+            $path = substr($path, strlen($podUrl));
         }
 
-        return $containers;
-    }
-
-    /**
-     * Parse container URLs from RDF content.
-     */
-    private function parseContainerUrls(string $content): array
-    {
-        $urls = [];
-
-        // Parse LDP containers
-        if (preg_match_all('/<([^>]+)>\s+a\s+ldp:Container/', $content, $matches)) {
-            $urls = array_merge($urls, $matches[1]);
-        }
-
-        // Parse LDP BasicContainer
-        if (preg_match_all('/<([^>]+)>\s+a\s+ldp:BasicContainer/', $content, $matches)) {
-            $urls = array_merge($urls, $matches[1]);
-        }
-
-        // Parse ldp:contains relationships
-        if (preg_match_all('/ldp:contains\s+<([^>]+\/)>/', $content, $matches)) {
-            $urls = array_merge($urls, $matches[1]);
-        }
-
-        return array_unique($urls);
-    }
-
-    /**
-     * Parse container contents.
-     */
-    private function parseContainerContents(string $content): array
-    {
-        $items = [];
-
-        // Parse contained resources with ldp:contains
-        if (preg_match_all('/ldp:contains\s+<([^>]+)>/', $content, $matches)) {
-            foreach ($matches[1] as $resourceUrl) {
-                $item = [
-                    'url'  => $resourceUrl,
-                    'name' => $this->extractPodName($resourceUrl),
-                    'type' => substr($resourceUrl, -1) === '/' ? 'container' : 'resource',
-                ];
-
-                // Try to extract additional metadata for this resource
-                $item = array_merge($item, $this->extractResourceMetadata($content, $resourceUrl));
-
-                $items[] = $item;
+        $trailingSlash = $isFolder || str_ends_with($path, '/');
+        $segments      = [];
+        foreach (explode('/', $path) as $segment) {
+            $segment = rawurldecode($segment);
+            if ($segment === '' || $segment === '.') {
+                continue;
             }
+            if ($segment === '..') {
+                throw new PodException('Paths cannot contain "..".', 422);
+            }
+            $segments[] = rawurlencode($segment);
         }
+
+        if ($segments === []) {
+            return $podUrl;
+        }
+
+        return $podUrl . implode('/', $segments) . ($trailingSlash ? '/' : '');
+    }
+
+    /**
+     * The pod-relative path of a URL inside the pod.
+     */
+    public function relativePath(string $podUrl, string $url): string
+    {
+        $podUrl = rtrim($podUrl, '/') . '/';
+
+        return str_starts_with($url, $podUrl) ? rawurldecode(substr($url, strlen($podUrl))) : $url;
+    }
+
+    /**
+     * The items of a container, folders first, then by name.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listContainer(SolidIdentity $identity, string $podUrl, string $containerUrl): array
+    {
+        $response = $identity->request('get', $containerUrl, [], ['headers' => ['Accept' => 'text/turtle']]);
+        $this->assertSuccessful($response, 'read this folder');
+
+        $graph     = $this->parseTurtle($response->body(), $containerUrl);
+        $container = $graph->resource($containerUrl);
+        $items     = [];
+
+        foreach ($container->allResources('<' . self::LDP . 'contains>') as $resource) {
+            $url      = $resource->getUri();
+            $isFolder = str_ends_with($url, '/');
+            $modified = $resource->get('<' . self::DC_MODIFIED . '>');
+            $mtime    = $resource->get('<' . self::POSIX . 'mtime>');
+            $size     = $resource->get('<' . self::POSIX . 'size>');
+
+            $items[] = [
+                'name'         => rawurldecode(basename(rtrim($url, '/'))),
+                'path'         => $this->relativePath($podUrl, $url),
+                'url'          => $url,
+                'type'         => $isFolder ? 'folder' : 'file',
+                'content_type' => $isFolder ? null : $this->mediaType($resource),
+                'size'         => $size !== null ? (int) (string) $size : null,
+                'modified_at'  => $modified !== null
+                    ? (string) $modified
+                    : ($mtime !== null ? date(DATE_ATOM, (int) (string) $mtime) : null),
+            ];
+        }
+
+        usort($items, static fn (array $a, array $b): int => [$a['type'] !== 'folder', strtolower($a['name'])] <=> [$b['type'] !== 'folder', strtolower($b['name'])]);
 
         return $items;
     }
 
     /**
-     * Extract metadata for a specific resource from Turtle content.
+     * One file: metadata, and its text when it is small and textual.
+     *
+     * @return array<string, mixed>
      */
-    private function extractResourceMetadata(string $content, string $resourceUrl): array
+    public function readFile(SolidIdentity $identity, string $podUrl, string $fileUrl): array
     {
-        $metadata = [];
+        $response = $identity->request('get', $fileUrl);
+        $this->assertSuccessful($response, 'read this file');
 
-        // Escape special regex characters in URL
-        $escapedUrl = preg_quote($resourceUrl, '/');
+        $contentType = trim(explode(';', (string) $response->header('Content-Type'))[0]) ?: 'application/octet-stream';
+        $body        = $response->body();
+        $isText      = (bool) preg_match('#^(text/|application/(ld\+json|json|xml|n-triples|n-quads|trig|sparql)|image/svg)#', $contentType);
 
-        // Extract resource type (e.g., ldp:BasicContainer, foaf:Document)
-        if (preg_match('/<' . $escapedUrl . '>\s+a\s+([^;\s]+)/', $content, $matches)) {
-            $metadata['rdf_type'] = trim($matches[1]);
-        }
-
-        // Extract dc:title
-        if (preg_match('/<' . $escapedUrl . '>.*?dc:title\s+"([^"]+)"/', $content, $matches)) {
-            $metadata['title'] = $matches[1];
-        }
-
-        // Extract dc:modified or posix:mtime
-        if (preg_match('/<' . $escapedUrl . '>.*?(?:dc:modified|posix:mtime)\s+(\d+)/', $content, $matches)) {
-            $metadata['modified'] = (int) $matches[1];
-        }
-
-        // Extract posix:size
-        if (preg_match('/<' . $escapedUrl . '>.*?posix:size\s+(\d+)/', $content, $matches)) {
-            $metadata['size'] = (int) $matches[1];
-        }
-
-        return $metadata;
+        return [
+            'name'         => rawurldecode(basename($fileUrl)),
+            'path'         => $this->relativePath($podUrl, $fileUrl),
+            'url'          => $fileUrl,
+            'type'         => 'file',
+            'content_type' => $contentType,
+            'size'         => strlen($body),
+            'modified_at'  => ($lastModified = $response->header('Last-Modified')) ? date(DATE_ATOM, (int) strtotime($lastModified)) : null,
+            'content'      => $isText && strlen($body) <= self::PREVIEW_LIMIT ? $body : null,
+            'previewable'  => $isText,
+            'too_large'    => $isText && strlen($body) > self::PREVIEW_LIMIT,
+        ];
     }
 
     /**
-     * Generate pod metadata in Turtle format.
+     * Create a folder inside $parentUrl and return its URL.
      */
-    private function generatePodMetadata(string $name, ?string $description = null): string
+    public function createFolder(SolidIdentity $identity, string $parentUrl, string $folderName): string
     {
-        $turtle = "@prefix dc: <http://purl.org/dc/terms/> .\n";
-        $turtle .= "@prefix foaf: <http://xmlns.com/foaf/0.1/> .\n";
-        $turtle .= "@prefix solid: <http://www.w3.org/ns/solid/terms#> .\n";
-        $turtle .= "@prefix ldp: <http://www.w3.org/ns/ldp#> .\n\n";
+        $parentUrl = rtrim($parentUrl, '/') . '/';
+        $folderUrl = $parentUrl . rawurlencode($folderName) . '/';
 
-        $turtle .= "<> a ldp:BasicContainer, ldp:Container ;\n";
-        $turtle .= "   dc:title \"$name\" ;\n";
+        // PUT to the exact URL, so the folder gets the name the user typed. A POST with a
+        // Slug lets the server pick another name when it likes, and the user would not
+        // find what they created. If-None-Match keeps an existing folder untouched.
+        $response = $identity->request('put', $folderUrl, '', [
+            'headers' => [
+                'Content-Type'  => 'text/turtle',
+                'Link'          => '<' . self::LDP . 'BasicContainer>; rel="type"',
+                'If-None-Match' => '*',
+            ],
+        ]);
 
-        if ($description) {
-            $turtle .= "   dc:description \"$description\" ;\n";
+        if ($response->status() === 412) {
+            throw new PodException("A folder or file named \"{$folderName}\" already exists here.", 409);
         }
 
-        $turtle .= '   dc:created "' . now()->toISOString() . "\" .\n";
+        $this->assertSuccessful($response, 'create the folder');
 
-        return $turtle;
+        return $folderUrl;
     }
 
     /**
-     * Get pod URL from WebID.
+     * Make sure a container exists (creating it is a no-op when it does).
      */
-    public function getPodUrlFromWebId(string $webId): string
+    public function ensureContainer(SolidIdentity $identity, string $containerUrl): void
     {
-        // Extract pod URL from WebID
-        // WebID format: https://example-solid-server.com/username/profile/card#me
-        // Pod URL: https://example-solid-server.com/username/
-
-        $parsed = parse_url($webId);
-
-        if ($parsed === false || !isset($parsed['scheme'], $parsed['host'])) {
-            throw new \InvalidArgumentException("Invalid WebID format: {$webId}");
+        $head = $identity->request('head', $containerUrl);
+        if ($head->successful()) {
+            return;
         }
-        $path = $parsed['path'] ?? '';
 
-        // Remove /profile/card from the path
-        $podPath = preg_replace('#/profile/card.*$#', '/', $path);
-
-        $podUrl = $parsed['scheme'] . '://' . $parsed['host'];
-        if (isset($parsed['port'])) {
-            $podUrl .= ':' . $parsed['port'];
-        }
-        $podUrl .= $podPath;
-
-        return $podUrl;
+        $response = $identity->request('put', $containerUrl, '', [
+            'headers' => [
+                'Content-Type' => 'text/turtle',
+                'Link'         => '<' . self::LDP . 'BasicContainer>; rel="type"',
+            ],
+        ]);
+        $this->assertSuccessful($response, 'create the folder ' . $containerUrl);
     }
 
     /**
-     * Create a folder (container) in the pod.
+     * Write a Turtle document, replacing any earlier version.
      */
-    public function createFolder(SolidIdentity $identity, string $parentUrl, string $folderName): bool
+    public function putTurtle(SolidIdentity $identity, string $url, string $turtle): void
+    {
+        $response = $identity->request('put', $url, $turtle, ['headers' => ['Content-Type' => 'text/turtle']]);
+        $this->assertSuccessful($response, 'write ' . $url);
+    }
+
+    /**
+     * Delete a file, or a folder with everything in it.
+     *
+     * A Solid server only deletes empty containers, so a folder's contents go first.
+     *
+     * @return int how many resources were deleted
+     */
+    public function delete(SolidIdentity $identity, string $podUrl, string $url, int $depth = 0): int
+    {
+        if (rtrim($url, '/') . '/' === rtrim($podUrl, '/') . '/') {
+            throw new PodException('The pod root cannot be deleted.', 422);
+        }
+        if ($depth > 32) {
+            throw new PodException('This folder is nested too deeply to delete from the console.', 422);
+        }
+
+        $deleted = 0;
+        if (str_ends_with($url, '/')) {
+            foreach ($this->listContainer($identity, $podUrl, $url) as $item) {
+                $deleted += $this->delete($identity, $podUrl, $item['url'], $depth + 1);
+            }
+        }
+
+        $response = $identity->request('delete', $url);
+        if ($response->status() !== 404) {
+            $this->assertSuccessful($response, 'delete ' . $this->relativePath($podUrl, $url));
+        }
+
+        return $deleted + 1;
+    }
+
+    /**
+     * What the identity may do at $url, from the server's WAC-Allow header.
+     *
+     * `known` is false when the server sends no WAC-Allow (an ACP server, for instance): the
+     * modes are then unknown rather than denied, and the console says so.
+     *
+     * @return array{known: bool, read: bool, write: bool, append: bool, control: bool}
+     */
+    public function permissions(SolidIdentity $identity, string $url): array
+    {
+        $none     = ['known' => false, 'read' => false, 'write' => false, 'append' => false, 'control' => false];
+        $response = $identity->request('head', $url);
+        if (!$response->successful()) {
+            $this->assertSuccessful($response, 'check your access to ' . $url);
+        }
+
+        $wacAllow = $response->header('WAC-Allow');
+        if (!$wacAllow || !preg_match('/user="([^"]*)"/i', $wacAllow, $matches)) {
+            return $none;
+        }
+
+        $modes = preg_split('/\s+/', strtolower(trim($matches[1]))) ?: [];
+
+        return [
+            'known'   => true,
+            'read'    => in_array('read', $modes, true),
+            'write'   => in_array('write', $modes, true),
+            'append'  => in_array('append', $modes, true) || in_array('write', $modes, true),
+            'control' => in_array('control', $modes, true),
+        ];
+    }
+
+    /**
+     * Whether the identity may write to $url.
+     *
+     * A server that sends no WAC-Allow is given the benefit of the doubt: the write itself
+     * will fail with a clear message if it is not allowed.
+     */
+    public function canWrite(SolidIdentity $identity, string $url): bool
     {
         try {
-            // Ensure parent URL ends with /
-            $parentUrl = rtrim($parentUrl, '/') . '/';
-
-            Log::info('[CREATE FOLDER]', [
-                'parent_url'  => $parentUrl,
-                'folder_name' => $folderName,
-            ]);
-
-            // Create the folder using POST with Slug header (Solid Protocol standard)
-            $response = $identity->request('post', $parentUrl, '', [
-                'headers' => [
-                    'Content-Type' => 'text/turtle',
-                    'Link'         => '<http://www.w3.org/ns/ldp#BasicContainer>; rel="type"',
-                    'Slug'         => $folderName,
-                ],
-            ]);
-
-            if ($response->successful()) {
-                $createdUrl = $response->header('Location') ?? $parentUrl . $folderName . '/';
-                Log::info('[FOLDER CREATED]', [
-                    'folder_url' => $createdUrl,
-                    'status'     => $response->status(),
-                ]);
-
-                // Ensure the folder has proper ACL permissions
-                $aclService = app(AclService::class);
-                $webId      = $identity->webid;
-
-                if ($webId) {
-                    $aclService->ensureFolderPermissions($identity, $createdUrl, $webId);
-                }
-
-                return true;
-            }
-
-            Log::error('[FOLDER CREATE FAILED]', [
-                'parent_url'  => $parentUrl,
-                'folder_name' => $folderName,
-                'status'      => $response->status(),
-                'body'        => $response->body(),
-            ]);
-
+            $permissions = $this->permissions($identity, $url);
+        } catch (PodException) {
             return false;
-        } catch (\Throwable $e) {
-            Log::error('[FOLDER CREATE ERROR]', [
-                'folder_url' => $folderUrl,
-                'error'      => $e->getMessage(),
-            ]);
-            throw $e;
         }
+
+        return !$permissions['known'] || $permissions['write'] || $permissions['append'];
     }
 
-    /**
-     * Delete a resource (file or folder) from the pod.
-     */
-    public function deleteResource(SolidIdentity $identity, string $resourceUrl): bool
+    private function mediaType(\EasyRdf\Resource $resource): ?string
     {
-        try {
-            Log::info('[DELETE RESOURCE]', [
-                'resource_url' => $resourceUrl,
-            ]);
-
-            // Delete the resource using DELETE request
-            $response = $identity->request('delete', $resourceUrl);
-
-            if ($response->successful()) {
-                Log::info('[RESOURCE DELETED]', [
-                    'resource_url' => $resourceUrl,
-                    'status'       => $response->status(),
-                ]);
-
-                return true;
+        foreach ($resource->allResources('rdf:type') as $type) {
+            if (preg_match('#^http://www\.w3\.org/ns/iana/media-types/(.+)\#Resource$#', $type->getUri(), $matches)) {
+                return $matches[1];
             }
-
-            Log::error('[RESOURCE DELETE FAILED]', [
-                'resource_url' => $resourceUrl,
-                'status'       => $response->status(),
-                'body'         => $response->body(),
-            ]);
-
-            return false;
-        } catch (\Throwable $e) {
-            Log::error('[RESOURCE DELETE ERROR]', [
-                'resource_url' => $resourceUrl,
-                'error'        => $e->getMessage(),
-            ]);
-            throw $e;
         }
+
+        return null;
+    }
+
+    private function parseTurtle(string $body, string $baseUri): Graph
+    {
+        $graph = new Graph($baseUri);
+
+        try {
+            $graph->parse($body, 'turtle', $baseUri);
+        } catch (\Throwable $e) {
+            Log::warning('[Solid] A response from the pod is not valid Turtle.', ['url' => $baseUri, 'error' => $e->getMessage()]);
+
+            throw new PodException('The Solid server sent a response that is not valid Turtle.', 502);
+        }
+
+        return $graph;
+    }
+
+    private function assertSuccessful(Response $response, string $doing): void
+    {
+        if ($response->successful()) {
+            return;
+        }
+
+        $status = $response->status();
+        $reason = match (true) {
+            $status === 401 => 'your Solid session has expired. Sign in to Solid again',
+            $status === 403 => 'your WebID does not have permission here',
+            $status === 404 => 'it does not exist',
+            $status === 409 => 'it conflicts with something already there',
+            $status === 413 => 'the Solid server refused it as too large',
+            $status === 507 => 'your pod is full. Free space in your pod, then try again',
+            default         => 'the Solid server answered HTTP ' . $status,
+        };
+
+        throw new PodException("Could not {$doing}: {$reason}.", /* A Solid 401 is not a Fleetbase 401: the console session is fine, the Solid one is not. */ match ($status) {
+            401 => 409, 403, 404, 409 => $status, default => 502
+        }, $status === 401 ? 'solid_unauthenticated' : null);
     }
 }

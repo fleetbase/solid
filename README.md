@@ -47,26 +47,28 @@ Solid ships as both a Laravel package and an Ember engine. The backend package p
 ### Solid identity
 
 - Link a Fleetbase user and organization to a Solid WebID through the Solid-OIDC authorization code flow.
-- Connection status, WebID, and profile details read from the user's Solid profile document.
+- WebID, name, email, pod and Solid server read from the user's Solid profile document (`pim:storage` when the profile lists one).
+- Expired access tokens are renewed with the refresh token, so a session lasts until the user signs out or the provider revokes it.
 - Sign out of Solid, which clears the stored tokens and the dynamic client registration.
 - One Solid identity per user per organization, stored in the `solid_identities` table.
 
 ### Pod data
 
-- Browse the root of the user's pod and open folders (LDP containers).
-- Create folders with the Solid Protocol `POST` and `Slug` header.
-- Delete files and folders.
-- Web Access Control (WAC) checks before writing. When the requested location is not writable, the response lists the writable storage locations from the user's profile.
+- Browse the pod and its nested folders (LDP containers, read as RDF), and preview text files up to 256 KB.
+- Create folders with `PUT` and `If-None-Match: *`, so a folder gets exactly the name typed and an existing one is never overwritten.
+- Delete files, and folders with everything inside them.
+- Every location is a path relative to the pod root; a path that would leave the pod (`..`, another pod's URL) is refused.
+- Web Access Control (WAC) check before an export writes to the pod.
 
 ### Fleet-Ops export
 
-- Import Fleet-Ops vehicles, drivers, contacts, and orders for the current organization into the pod.
-- Each record is written as a Turtle document at `<pod>/<type>/<public_id>.ttl`, using the `http://fleetbase.io/ns/` vocabulary, inside a container created for each resource type.
-- Up to 100 records per resource type per import.
+- Export Fleet-Ops vehicles, drivers, contacts, and orders for the current organization into the folder being viewed.
+- Each record is written as a Turtle document at `<folder>/<type>/<public_id>.ttl`, using the `http://fleetbase.io/ns/` vocabulary, inside a container created for each resource type. Exporting again overwrites the same documents.
+- Up to 1,000 records per resource type per export; the response says how many were left out.
 
 ### Administration
 
-- A **Solid Protocol > Solid Server Config** panel in the Fleetbase admin to set the Solid server host, port, and TLS. It is saved as a system setting and overrides the environment defaults.
+- A **Solid Protocol > Solid Server Config** panel in the Fleetbase admin to set the Solid server host, port, HTTPS and, when it differs from the server, the OIDC issuer. It is saved as a system setting and overrides the environment defaults.
 - A **Solid** item in the console header that opens the extension.
 
 ## Architecture
@@ -75,8 +77,8 @@ Solid is split into two distributable packages:
 
 | Package | Runtime | Description |
 | --- | --- | --- |
-| `fleetbase/solid-api` | Laravel / PHP | Solid client, Solid-OIDC handshake, `SolidIdentity` model, pod, ACL and resource sync services, routes, and migrations. |
-| [`@fleetbase/solid-engine`](https://www.npmjs.com/package/@fleetbase/solid-engine) | Ember | Fleetbase console engine for the Solid home, account, and data screens, and the admin server configuration panel. |
+| `fleetbase/solid-api` | Laravel / PHP | Solid client, Solid-OIDC handshake, `SolidIdentity` model, pod and export services, routes, and migrations. |
+| [`@fleetbase/solid-engine`](https://www.npmjs.com/package/@fleetbase/solid-engine) | Ember | Fleetbase console engine for the Solid overview and pod data screens, and the admin server configuration panel. |
 
 `SolidServiceProvider` requires both `fleetbase/core-api` and `fleetbase/fleetops-api` and will not load without them.
 
@@ -87,8 +89,7 @@ Solid is split into two distributable packages:
 | `server/src/Client/SolidClient.php` | HTTP client for the Solid server. Resolves the server from the admin setting first, then `config('solid.server')`, and sends authenticated requests for a `SolidIdentity`. |
 | `server/src/Client/OpenIDConnectClient.php`, `server/src/Auth/` | Solid-OIDC relying party: provider discovery, dynamic client registration, PKCE, DPoP-bound tokens, and ID token verification against the provider's JWKS. |
 | `server/src/Models/SolidIdentity.php` | Links a user and company to a Solid identity and holds the token response and the verified ID token claims. |
-| `server/src/Services/PodService.php` | Profile parsing, pod URL resolution from the WebID, container listing, folder creation, and deletion. |
-| `server/src/Services/AclService.php` | WAC checks and ACL document generation for the pod and its folders. |
+| `server/src/Services/PodService.php` | Profile parsing, pod-relative path resolution, container listing, file preview, folder creation, recursive deletion, and WAC checks. |
 | `server/src/Services/ResourceSyncService.php` | Converts Fleet-Ops records to Turtle and writes them to the pod. |
 | `server/config/solid.php` | Solid server and Solid-OIDC settings. |
 | `server/migrations/` | The `solid_identities` table. |
@@ -100,11 +101,14 @@ Backend routes are mounted under the `solid` prefix with the internal prefix `in
 | `GET /solid/int/v1/authenticate/{identifier}` | Public | Starts the Solid-OIDC flow and redirects to the identity provider. |
 | `ANY /solid/int/v1/oidc/complete-registration/{identifier}` | Public | Authorization callback. Exchanges the code for tokens and redirects back to the console. |
 | `GET /solid/int/v1/request-authentication`, `GET /solid/int/v1/authentication-status`, `POST /solid/int/v1/logout` | Fleetbase session | Begin sign-in, read connection status, and sign out. |
-| `GET /solid/int/v1/account` | Fleetbase session | The Solid server's account index for the current identity. |
-| `GET /solid/int/v1/data`, `GET /solid/int/v1/data/folder/{slug}` | Fleetbase session | Pod root and folder contents. |
-| `POST /solid/int/v1/data/folder`, `DELETE /solid/int/v1/data/{type}/{slug}` | Fleetbase session | Create a folder; delete a file or folder. |
-| `POST /solid/int/v1/data/import` | Fleetbase session | Import Fleet-Ops resources (`vehicles`, `drivers`, `contacts`, `orders`) into the pod. |
-| `GET /solid/int/v1/server-config`, `POST /solid/int/v1/server-config` | Fleetbase admin | Read and save the Solid server configuration. |
+| `GET /solid/int/v1/data?path=` | Fleetbase session | A folder's contents and breadcrumbs. `path` is relative to the pod root; empty is the root. |
+| `GET /solid/int/v1/data/file?path=` | Fleetbase session | A file's metadata, and its text when it is textual and up to 256 KB. |
+| `POST /solid/int/v1/data/folder` (`name`, `path`) | Fleetbase session | Create a folder inside `path`. |
+| `POST /solid/int/v1/data/delete` (`paths[]`) | Fleetbase session | Delete files and folders (a folder with its contents). |
+| `GET /solid/int/v1/data/counts` | Fleetbase session | How many vehicles, drivers, contacts and orders the organization has, for the export dialog. |
+| `POST /solid/int/v1/data/import` (`resource_types[]`, `path`) | Fleetbase session | Export Fleet-Ops records (`vehicles`, `drivers`, `contacts`, `orders`) into `path`. |
+| `GET /solid/int/v1/server-config`, `POST /solid/int/v1/server-config` | Fleetbase admin | Read and save the Solid server configuration. Saving a different server signs every user out of Solid. |
+| `POST /solid/int/v1/server-config/test` | Fleetbase admin | Check a server before saving it: reachable, Solid-OIDC discovery, dynamic client registration, DPoP and refresh tokens. Saves nothing. |
 
 ### Frontend
 
@@ -112,10 +116,10 @@ The Ember engine mounts at the Fleetbase extension route `solid-protocol` and pr
 
 | Route | Purpose |
 | --- | --- |
-| `home` | Getting started, connection status, and **Connect to Solid**. |
-| `account` | The user's account details alongside the Solid identity. |
-| `data` | The pod root, with **New Folder** and **Import Resources**. |
-| `data/content` | The contents of a folder in the pod. |
+| `home` (`/`) | **Overview**. Signed out: what connecting does and **Sign in with Solid**. Signed in: the WebID, pod and server, what Fleetbase may do in the pod, and shortcuts to the pod and the export. |
+| `data` (`?path=`, `?file=`) | **Pod data**. The folder at `path`, with a name filter, **New folder**, **Export records here** and bulk delete. `file` opens a document in the side preview, with Turtle highlighted. |
+
+The admin panel **Solid Protocol → Solid Server Config** sets the Solid server (with presets for public servers), an optional separate OIDC issuer, and runs the connection test.
 
 ## Requirements
 
@@ -149,8 +153,8 @@ The backend package is `fleetbase/solid-api`.
 
 After installation:
 
-1. Open **Admin > Solid Protocol > Solid Server Config** and set the host, port, and TLS setting of your Solid server.
-2. Open **Solid** from the console header and choose **Connect to Solid** to link your WebID.
+1. Open **Admin > Solid Protocol > Solid Server Config**, pick a public server or enter your own server's URL, select **Test connection**, then save.
+2. Open **Solid** from the console header and choose **Sign in with Solid** to link your WebID.
 
 ## Configuration
 
@@ -161,7 +165,7 @@ Solid reads its defaults from `server/config/solid.php`. The Solid server settin
 | `SOLID_HOST` | `http://solid` | Solid server host. |
 | `SOLID_PORT` | `3000` | Solid server port. |
 | `SOLID_SECURE` | `false` | Use HTTPS for the Solid server. |
-| `SOLID_OIDC_ISSUER` | The Solid server URL | Where to fetch `.well-known/openid-configuration` from, when the identity provider is reached at a different address than the data API. |
+| `SOLID_OIDC_ISSUER` | The Solid server URL | Where to fetch `.well-known/openid-configuration` from, when the identity provider is reached at a different address than the data API. Applies only while no server is saved in the admin panel, which has its own issuer field. |
 | `SOLID_OIDC_VERIFY_TLS` | `true`, unless `APP_ENV` is `local` or `development` | TLS verification for discovery, registration, token, and JWKS requests. Set it to `false` only for a development Solid server with a self-signed certificate. |
 | `SOLID_OIDC_STATE_TTL` | `600` | Seconds an in-flight authorization request stays valid. |
 | `SOLID_OIDC_CLIENT_CREDENTIALS_TTL` | `0` | Seconds a dynamic client registration is kept. `0` keeps it until sign-out. |

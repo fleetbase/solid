@@ -167,10 +167,13 @@ final class DPoPKeyPair
      */
     public function proof(string $method, string $url, ?string $accessToken = null, ?string $nonce = null): string
     {
+        // Solid's access-token verifier (used by Community Solid Server and others) rejects
+        // a proof whose embedded key has no `alg`, and every authenticated request then
+        // comes back 401. The thumbprint is unaffected: RFC 7638 hashes only e, kty and n.
         $header = [
             'typ' => 'dpop+jwt',
             'alg' => self::ALGORITHM,
-            'jwk' => $this->publicJwk,
+            'jwk' => $this->publicJwk + ['alg' => self::ALGORITHM],
         ];
 
         $payload = [

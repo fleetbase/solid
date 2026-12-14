@@ -5,7 +5,7 @@ namespace Fleetbase\Solid\Http\Controllers;
 use Fleetbase\Http\Controllers\Controller as BaseController;
 use Fleetbase\Solid\Client\SolidClient;
 use Fleetbase\Solid\Models\SolidIdentity;
-use Fleetbase\Support\Utils;
+use Fleetbase\Solid\Support\Utils;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -39,7 +39,9 @@ class OIDCController extends BaseController
                 throw new \Exception('The authorization callback carried no code.');
             }
 
-            $identity = SolidIdentity::where('identifier', $identifier)->first();
+            // Redirect URIs carry the identity's uuid; sign-ins started before v0.1.3 carry
+            // its one-time identifier.
+            $identity = SolidIdentity::where('uuid', $identifier)->first() ?? SolidIdentity::where('identifier', $identifier)->first();
 
             if (!$identity) {
                 throw new \Exception('No Solid identity matches this authorization request.');
@@ -64,7 +66,7 @@ class OIDCController extends BaseController
                 'error'      => $e->getMessage(),
             ]);
 
-            return redirect(Utils::consoleUrl('solid-protocol', ['error' => $e->getMessage()]));
+            return redirect(Utils::consoleUrl('solid-protocol', ['error' => Utils::signInErrorMessage($e)]));
         }
     }
 

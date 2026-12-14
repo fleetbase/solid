@@ -80,6 +80,12 @@ class SolidControllerServerConfigTest extends TestCase
             $table->string('key')->unique();
             $table->text('value')->nullable();
         });
+        $this->capsule->schema('mysql')->create('solid_identities', function ($table) {
+            $table->increments('id');
+            $table->string('uuid')->nullable();
+            $table->text('token_response')->nullable();
+            $table->timestamp('deleted_at')->nullable();
+        });
 
         Request::macro('inputArray', (new RequestExpansion())->inputArray());
     }
@@ -97,20 +103,72 @@ class SolidControllerServerConfigTest extends TestCase
 
     public function testSavingTheServerConfigMergesTheRequestOverTheDefaultsAndStoresIt(): void
     {
-        $response = $this->controller()->saveServerConfig($this->request(['server' => ['host' => 'https://pods.example', 'secure' => true]]));
+        $response = $this->controller()->saveServerConfig($this->request(['server' => ['host' => 'pods.example', 'port' => '443', 'secure' => true]]));
 
-        $expected = ['host' => 'https://pods.example', 'port' => 3000, 'secure' => true];
+        $expected = ['host' => 'pods.example', 'port' => 443, 'secure' => true, 'issuer' => null];
         $this->assertSame($expected, $response->getData(true));
         // Setting's value is cast from JSON, so the stored row reads back as the array.
         $this->assertSame($expected, Setting::where('key', 'system.solid.server')->value('value'));
+    }
+
+    public function testChangingTheServerSignsEveryoneOutOfSolid(): void
+    {
+        $this->capsule->getConnection('mysql')->table('solid_identities')->insert(['uuid' => 'a', 'token_response' => '{"access_token":"old"}']);
+
+        $this->controller()->saveServerConfig($this->request(['server' => ['host' => 'pods.example', 'port' => 443, 'secure' => true]]));
+        $this->assertSame(0, $this->capsule->getConnection('mysql')->table('solid_identities')->whereNotNull('token_response')->count(), 'Tokens from the old server are dropped.');
+
+        $this->capsule->getConnection('mysql')->table('solid_identities')->update(['token_response' => '{"access_token":"new"}']);
+        $this->controller()->saveServerConfig($this->request(['server' => ['host' => 'pods.example', 'port' => 443, 'secure' => true]]));
+        $this->assertSame(1, $this->capsule->getConnection('mysql')->table('solid_identities')->whereNotNull('token_response')->count(), 'Saving the same server keeps everyone signed in.');
     }
 
     public function testARequestWithoutServerSettingsStoresTheDefaults(): void
     {
         $response = $this->controller()->saveServerConfig($this->request([]));
 
-        $this->assertSame(['host' => 'http://solid', 'port' => 3000, 'secure' => false], $response->getData(true));
+        // The default host carries a scheme; it is split into host and secure.
+        $this->assertSame(['host' => 'solid', 'port' => 3000, 'secure' => false, 'issuer' => null], $response->getData(true));
         $this->assertSame(1, Setting::where('key', 'system.solid.server')->count());
+    }
+
+    public function testAHostTypedAsAUrlIsSplitIntoItsParts(): void
+    {
+        $response = $this->controller()->saveServerConfig($this->request(['server' => ['host' => 'https://solid.example:8443/', 'port' => 3000, 'secure' => false]]));
+
+        $this->assertSame(['host' => 'solid.example', 'port' => 8443, 'secure' => true, 'issuer' => null], $response->getData(true));
+    }
+
+    public function testAnHttpsUrlWithoutAPortUses443(): void
+    {
+        $config = SolidController::normalizeServerConfig(['host' => 'https://solidcommunity.net', 'port' => null, 'secure' => false]);
+
+        $this->assertSame(['host' => 'solidcommunity.net', 'port' => 443, 'secure' => true, 'issuer' => null], $config);
+    }
+
+    public function testTheIssuerIsSavedAndAnEmptyIssuerIsNull(): void
+    {
+        $saved = $this->controller()->saveServerConfig($this->request(['server' => ['host' => 'solid.example', 'port' => 443, 'secure' => true, 'issuer' => ' https://id.example/ ']]));
+        $this->assertSame('https://id.example/', $saved->getData(true)['issuer']);
+
+        $cleared = $this->controller()->saveServerConfig($this->request(['server' => ['host' => 'solid.example', 'port' => 443, 'secure' => true, 'issuer' => '']]));
+        $this->assertNull($cleared->getData(true)['issuer']);
+    }
+
+    public function testInvalidSettingsAreRefusedWithMessagesAndNotStored(): void
+    {
+        $response = $this->controller()->saveServerConfig($this->request(['server' => ['host' => '', 'port' => 70000, 'issuer' => 'not a url']]));
+
+        $this->assertSame(422, $response->getStatusCode());
+        $this->assertCount(3, $response->getData(true)['errors']);
+        $this->assertSame(0, Setting::where('key', 'system.solid.server')->count());
+    }
+
+    public function testUnknownKeysAreNotStored(): void
+    {
+        $response = $this->controller()->saveServerConfig($this->request(['server' => ['host' => 'solid.example', 'port' => 443, 'secure' => true, 'evil' => 'x']]));
+
+        $this->assertArrayNotHasKey('evil', $response->getData(true));
     }
 
     private function controller(): SolidController

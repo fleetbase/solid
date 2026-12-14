@@ -7,8 +7,10 @@ use Fleetbase\Http\Requests\AdminRequest;
 use Fleetbase\Models\Setting;
 use Fleetbase\Solid\Client\OpenIDConnectClient;
 use Fleetbase\Solid\Client\SolidClient;
+use Fleetbase\Solid\Exceptions\PodException;
 use Fleetbase\Solid\Models\SolidIdentity;
 use Fleetbase\Solid\Services\PodService;
+use Fleetbase\Solid\Services\ServerCheck;
 use Fleetbase\Solid\Support\Utils;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -22,34 +24,86 @@ class SolidController extends BaseController
         $this->podService = $podService;
     }
 
-    /**
-     * Welcome message only.
-     */
-    public function hello(Request $request)
-    {
-        return response()->json(
-            [
-                'message' => 'Fleetbase Solid Extension',
-                'version' => config('solid.api.version'),
-            ]
-        );
-    }
-
     public function getServerConfig(AdminRequest $request)
     {
-        $defaultConfig = config('solid.server');
-        $savedConfig   = Setting::system('solid.server');
-        $config        = array_merge($defaultConfig, $savedConfig ?? []);
+        $config = static::normalizeServerConfig(array_merge(
+            (array) config('solid.server'),
+            ['issuer' => null],
+            (array) (Setting::system('solid.server') ?? [])
+        ));
 
-        return response()->json($config);
+        return response()->json([
+            ...$config,
+            'url'             => static::serverUrlFor($config),
+            'signed_in_users' => SolidIdentity::whereNotNull('token_response')->count(),
+        ]);
     }
 
+    /**
+     * Check that a Solid server can be used for sign-in, before or after saving it.
+     *
+     * Each check says what was found; the console lists them. Nothing is saved.
+     */
+    public function testServerConfig(AdminRequest $request)
+    {
+        $incoming = array_intersect_key($request->inputArray('server'), array_flip(['host', 'port', 'secure', 'issuer']));
+        $config   = static::normalizeServerConfig(array_merge((array) config('solid.server'), ['issuer' => null], $incoming));
+        if ($config['host'] === '') {
+            return response()->json(['errors' => ['Enter the Solid server URL, for example https://solidcommunity.net/.']], 422);
+        }
+
+        $url    = static::serverUrlFor($config);
+        $issuer = $config['issuer'] ?? $url;
+
+        return response()->json(['url' => $url, 'issuer' => $issuer, 'checks' => (new ServerCheck())->run($url, $issuer)]);
+    }
+
+    /**
+     * @param array{host: string, port: int, secure: bool, issuer: ?string} $config
+     */
+    public static function serverUrlFor(array $config): string
+    {
+        $scheme  = $config['secure'] ? 'https' : 'http';
+        $default = $config['secure'] ? 443 : 80;
+
+        return $scheme . '://' . $config['host'] . ($config['port'] && $config['port'] !== $default ? ':' . $config['port'] : '') . '/';
+    }
+
+    /**
+     * Save the Solid server the console signs in to.
+     *
+     * Only `host`, `port`, `secure` and `issuer` are kept. A host typed as a URL
+     * (`https://solid.example:8443/`) is split into its parts, so the scheme and port do not
+     * end up inside the host.
+     */
     public function saveServerConfig(AdminRequest $request)
     {
-        $incomingConfig = $request->inputArray('server');
-        $defaultConfig  = config('solid.server');
-        $config         = array_merge($defaultConfig, $incomingConfig);
+        $incoming = array_intersect_key($request->inputArray('server'), array_flip(['host', 'port', 'secure', 'issuer']));
+        $config   = static::normalizeServerConfig(array_merge((array) config('solid.server'), ['issuer' => null], $incoming));
+
+        $errors = [];
+        if ($config['host'] === '') {
+            $errors[] = 'Enter the Solid server host, for example solidcommunity.net.';
+        }
+        if ($config['port'] < 1 || $config['port'] > 65535) {
+            $errors[] = 'The port must be a number between 1 and 65535 (443 for HTTPS, 80 for HTTP).';
+        }
+        if ($config['issuer'] !== null && !filter_var($config['issuer'], FILTER_VALIDATE_URL)) {
+            $errors[] = 'The OIDC issuer must be a full URL, for example https://solidcommunity.net/. Leave it empty to use the server URL.';
+        }
+        if ($errors !== []) {
+            return response()->json(['errors' => $errors], 422);
+        }
+
+        $previous = static::normalizeServerConfig(array_merge((array) config('solid.server'), ['issuer' => null], (array) (Setting::where('key', 'system.solid.server')->value('value') ?? [])));
+
         Setting::configure('system.solid.server', $config);
+
+        // Tokens from the old server are no use against the new one, and would be sent to it.
+        // Everyone signs in again, as the admin screen says.
+        if (static::serverUrlFor($previous) !== static::serverUrlFor($config) || $previous['issuer'] !== $config['issuer']) {
+            SolidIdentity::query()->whereNotNull('token_response')->toBase()->update(['token_response' => null]);
+        }
 
         // The OIDC provider is discovered from the server URL and memoised per
         // process, so a long-lived worker would otherwise keep talking to the old
@@ -59,10 +113,37 @@ class SolidController extends BaseController
         return response()->json($config);
     }
 
+    /**
+     * @param array<string, mixed> $config
+     *
+     * @return array{host: string, port: int, secure: bool, issuer: ?string}
+     */
+    public static function normalizeServerConfig(array $config): array
+    {
+        $host   = trim((string) ($config['host'] ?? ''));
+        $port   = is_numeric($config['port'] ?? null) ? (int) $config['port'] : 0;
+        $secure = filter_var($config['secure'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $issuer = trim((string) ($config['issuer'] ?? ''));
+
+        if (preg_match('#^(https?)://#i', $host, $scheme)) {
+            $parts  = parse_url($host) ?: [];
+            $secure = strtolower($scheme[1]) === 'https';
+            $port   = (int) ($parts['port'] ?? ($port ?: ($secure ? 443 : 80)));
+            $host   = (string) ($parts['host'] ?? '');
+        }
+
+        return [
+            'host'   => rtrim($host, '/'),
+            'port'   => $port,
+            'secure' => $secure,
+            'issuer' => $issuer !== '' ? $issuer : null,
+        ];
+    }
+
     public function requestAuthentication()
     {
         $solidIdentity     = SolidIdentity::initialize();
-        $authenticationUrl = Utils::apiUrl('solid/int/v1/authenticate', [], 8000);
+        $authenticationUrl = Utils::publicApiUrl('solid/int/v1/authenticate');
 
         return response()->json(['authenticationUrl' => $authenticationUrl, 'identifier' => $solidIdentity->identifier]);
     }
@@ -70,225 +151,98 @@ class SolidController extends BaseController
     public function authenticate(string $identifier)
     {
         try {
-            Log::info('[SOLID AUTH START]', ['identifier' => $identifier]);
-
             $identity = SolidIdentity::where('identifier', $identifier)->first();
 
             if (!$identity) {
-                throw new \Exception('Identity not found for identifier: ' . $identifier);
+                throw new PodException('This sign-in link has expired or was already used. Go back to Solid and select Sign in to Solid again.');
             }
 
-            Log::info('[SOLID IDENTITY FOUND]', [
-                'identity_id'  => $identity->id,
-                'redirect_uri' => $identity->getRedirectUri(),
-            ]);
+            $oidc = SolidClient::create(['identity' => $identity])->oidc;
+            if (!$oidc->reuseRegistration()) {
+                $oidc->register(['saveCredentials' => true]);
+            }
 
-            $oidc = SolidClient::create(['identity' => $identity])->oidc->register(['saveCredentials' => true]);
-
-            Log::info('[SOLID OIDC REGISTERED]', ['client_id' => $oidc->getClientID()]);
-
-            // This will redirect to the authorization server
+            // Redirects the browser to the identity provider's sign-in page.
             return $oidc->authenticate();
         } catch (\Throwable $e) {
-            Log::error('[SOLID AUTH ERROR]', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
+            Log::error('[Solid] Starting the Solid sign-in failed.', ['identifier' => $identifier, 'error' => $e->getMessage()]);
 
-            // Redirect back to frontend with error
-            return redirect(Utils::consoleUrl('solid-protocol', ['error' => $e->getMessage()]));
+            return redirect(Utils::consoleUrl('solid-protocol', ['error' => Utils::signInErrorMessage($e)]));
         }
     }
 
     /**
-     * Get authentication status and account details.
+     * Whether the current user is signed in to Solid, with their profile and pod.
+     *
+     * `authenticated` is about the Solid session only. When tokens are held but the profile
+     * cannot be read because the server is down, the answer stays authenticated with an
+     * `error`, so the console does not ask someone who is signed in to sign in again.
      */
     public function getAuthenticationStatus(Request $request)
     {
+        $server   = SolidClient::serverUrl();
+        $identity = SolidIdentity::current();
+
+        if (!$identity->getAccessToken()) {
+            return response()->json(['authenticated' => false, 'server' => $server, 'profile' => null]);
+        }
+
         try {
-            $identity = SolidIdentity::current();
-
-            if (!$identity || !$identity->getAccessToken()) {
-                return response()->json([
-                    'authenticated' => false,
-                    'identity'      => null,
-                    'profile'       => null,
-                ]);
-            }
-
-            // Get WebID and profile information
             $profile = $this->podService->getProfileData($identity);
+
+            // What Fleetbase may do in the pod. Best effort: a failure here leaves it unknown
+            // rather than failing the page.
+            try {
+                $permissions = $this->podService->permissions($identity, (string) $profile['pod_url']);
+            } catch (\Throwable $e) {
+                $permissions = null;
+            }
 
             return response()->json([
                 'authenticated' => true,
-                'identity'      => [
-                    'id'               => $identity->id,
-                    'identifier'       => $identity->identifier,
-                    'created_at'       => $identity->created_at,
-                    'has_access_token' => (bool) $identity->getAccessToken(),
-                ],
-                'profile' => $profile,
+                'server'        => $server,
+                'connected_at'  => $identity->updated_at,
+                'profile'       => $profile,
+                'permissions'   => $permissions,
             ]);
-        } catch (\Throwable $e) {
-            Log::error('[SOLID AUTH STATUS ERROR]', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
+        } catch (PodException $e) {
+            $signedOut = $e->reason === 'solid_unauthenticated';
 
             return response()->json([
-                'authenticated' => false,
-                'identity'      => null,
+                'authenticated' => !$signedOut,
+                'server'        => $server,
                 'profile'       => null,
-                'error'         => $e->getMessage(),
+                'error'         => $signedOut ? 'Your Solid session has expired. Sign in to Solid again.' : $e->getMessage(),
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('[Solid] Reading the Solid profile failed.', ['error' => $e->getMessage()]);
+
+            return response()->json([
+                'authenticated' => true,
+                'server'        => $server,
+                'profile'       => null,
+                'error'         => 'The Solid server at ' . $server . ' could not be reached.',
             ]);
         }
     }
 
     /**
-     * Logout user by clearing identity tokens.
+     * Sign out of Solid: forget the tokens, the client registration and the DPoP key.
+     *
+     * The tokens are cleared first and the rest is best effort, so signing out works even
+     * while the Solid server is unreachable.
      */
     public function logout(Request $request)
     {
+        $identity = SolidIdentity::current();
+        $identity->update(['token_response' => null]);
+
         try {
-            $identity = SolidIdentity::current();
-
-            if ($identity) {
-                // Clear token response
-                $identity->update(['token_response' => null]);
-
-                // Clear any cached client credentials
-                $solid = SolidClient::create(['identity' => $identity]);
-                $solid->oidc->clearClientCredentials();
-            }
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Logged out successfully',
-            ]);
+            SolidClient::create(['identity' => $identity])->oidc->clearClientCredentials();
         } catch (\Throwable $e) {
-            Log::error('[SOLID LOGOUT ERROR]', [
-                'error' => $e->getMessage(),
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'error'   => $e->getMessage(),
-            ], 500);
-        }
-    }
-
-    /**
-     * Get real pods from Solid server.
-     */
-    public function getPods(Request $request)
-    {
-        try {
-            $identity = SolidIdentity::current();
-
-            if (!$identity || !$identity->getAccessToken()) {
-                return response()->json([
-                    'error' => 'Not authenticated',
-                ], 401);
-            }
-
-            $profile          = $this->podService->getProfileData($identity);
-            $storageLocations = data_get($profile, 'parsed_profile.storage_locations', []);
-
-            $pods = [];
-            foreach ($storageLocations as $storageUrl) {
-                try {
-                    $podResponse = $identity->request('get', $storageUrl);
-                    if ($podResponse->successful()) {
-                        $pods[] = [
-                            'url'        => $storageUrl,
-                            'name'       => $this->extractPodName($storageUrl),
-                            'content'    => $podResponse->body(),
-                            'status'     => $podResponse->status(),
-                            'containers' => $this->parseContainers($podResponse->body()),
-                        ];
-                    }
-                } catch (\Throwable $e) {
-                    Log::warning('[SOLID POD FETCH ERROR]', [
-                        'storage_url' => $storageUrl,
-                        'error'       => $e->getMessage(),
-                    ]);
-                }
-            }
-
-            return response()->json([
-                'pods'              => $pods,
-                'storage_locations' => $storageLocations,
-            ]);
-        } catch (\Throwable $e) {
-            Log::error('[SOLID PODS ERROR]', [
-                'error' => $e->getMessage(),
-            ]);
-
-            return response()->json([
-                'error' => $e->getMessage(),
-            ], 500);
-        }
-    }
-
-    /**
-     * Extract pod name from URL.
-     */
-    private function extractPodName(string $url): string
-    {
-        $parts = explode('/', rtrim($url, '/'));
-
-        return end($parts) ?: 'Root Pod';
-    }
-
-    /**
-     * Parse containers from pod content.
-     */
-    private function parseContainers(string $content): array
-    {
-        $containers = [];
-
-        // Parse LDP containers from RDF
-        if (preg_match_all('/<([^>]+)>\s+a\s+ldp:Container/', $content, $matches)) {
-            foreach ($matches[1] as $containerUrl) {
-                $containers[] = [
-                    'url'  => $containerUrl,
-                    'name' => $this->extractPodName($containerUrl),
-                    'type' => 'container',
-                ];
-            }
+            Log::warning('[Solid] Clearing the Solid client registration failed.', ['error' => $e->getMessage()]);
         }
 
-        return $containers;
-    }
-
-    /**
-     * The Solid server's account index for the current identity.
-     *
-     * Used to be a `dd()`, which halted the request and dumped the raw response
-     * to the browser on a live route.
-     */
-    public function getAccountIndex()
-    {
-        try {
-            $identity = SolidIdentity::current();
-
-            if (!$identity->getAccessToken()) {
-                return response()->json(['error' => 'Not authenticated'], 401);
-            }
-
-            $accountResponse = $identity->request('get', '.account');
-
-            if (!$accountResponse->successful()) {
-                return response()->json([
-                    'error' => 'The Solid server did not return an account index.',
-                ], $accountResponse->status());
-            }
-
-            return response()->json($accountResponse->json());
-        } catch (\Throwable $e) {
-            Log::error('[Solid] Unable to read the account index.', ['error' => $e->getMessage()]);
-
-            return response()->json(['error' => $e->getMessage()], 500);
-        }
+        return response()->json(['success' => true]);
     }
 }

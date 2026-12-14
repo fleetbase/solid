@@ -3,57 +3,60 @@
 namespace Fleetbase\Solid\Support;
 
 use Fleetbase\Solid\Client\SolidClient;
+use Fleetbase\Solid\Exceptions\PodException;
 use Fleetbase\Support\Utils as FleetbaseUtils;
-use Illuminate\Support\Str;
+use GuzzleHttp\Exception\ConnectException;
 
 class Utils extends FleetbaseUtils
 {
     /**
-     * Recursively searches through a nested array of pods and their contents
-     * to find an item that matches a given key-value pair.
+     * A URL on this API that the user's browser or the Solid server is sent to: the OIDC
+     * redirect URI and the sign-in start URL.
      *
-     * This function handles nested structures where each folder may contain
-     * additional folders and files. It returns the first matching item based
-     * on the specified key and value.
+     * Built from APP_URL, as core's own OAuth server does. `url()` takes the host from the
+     * current request, which behind a proxy that rewrites Host (a local docker setup, a
+     * console dev proxy) yields a URL without the API's port, and the identity provider then
+     * redirects to the wrong place. Falls back to `apiUrl()` when APP_URL is not set.
      *
-     * @param array  $data   the array representing the pods and their nested contents
-     * @param string $key    The key used to search items (e.g., 'name', 'id').
-     * @param string $value  the value to match against the specified key
-     * @param bool   $search whether to perform a search match with string contains
-     *
-     * @return mixed|null returns the first matching item found in the structure or
-     *                    `null` if no item is found that matches the criteria
+     * @param array<string, mixed> $query
      */
-    public static function searchPods(array $data = [], string $key, string $value, bool $search = false)
+    public static function publicApiUrl(string $path, array $query = []): string
     {
-        foreach ($data as $item) {
-            if ($search === false && data_get($item, $key) && strcasecmp(data_get($item, $key), $value) === 0) {
-                return $item;
-            }
-
-            if ($search === true && data_get($item, $key) && Str::contains(strtolower(data_get($item, $key)), strtolower($value))) {
-                return $item;
-            }
-
-            if (is_array(data_get($item, 'contents'))) {
-                $contentSearchResult = static::searchPods(data_get($item, 'contents', []), $key, $value);
-                if ($contentSearchResult) {
-                    return $contentSearchResult;
-                }
-            }
+        $appUrl = config('app.url');
+        $base   = rtrim(is_string($appUrl) ? $appUrl : '', '/');
+        if ($base === '' || !preg_match('#^https?://#i', $base)) {
+            return static::apiUrl($path, $query);
         }
 
-        return null;
+        $url = $base . '/' . ltrim($path, '/');
+
+        return $query === [] ? $url : $url . '?' . http_build_query($query);
     }
 
     /**
-     * Get the Solid server URL.
+     * The message shown in the console when signing in to Solid fails.
      *
-     * Delegates to SolidClient so there is exactly one answer. Building it here
-     * from `config('solid.server.*')` — as this did — ignores the host and port
-     * an administrator saved through the console, which SolidClient honours, so
-     * the two would report different servers.
+     * A server that cannot be reached is reported with what to check, instead of the raw
+     * cURL error. Messages this package writes for the user (PodException) and messages
+     * from the identity provider pass through unchanged.
      */
+    public static function signInErrorMessage(\Throwable $e, ?string $serverUrl = null): string
+    {
+        if ($e instanceof PodException) {
+            return $e->getMessage();
+        }
+
+        $message = $e->getMessage();
+        if ($e instanceof ConnectException || preg_match('/cURL error (6|7|28|35|60)\b/', $message)) {
+            return sprintf(
+                'Fleetbase could not reach the Solid server at %s. Check that the server is running, and that the host, port and HTTPS setting under Admin, Solid Protocol, Solid Server Config are right.',
+                $serverUrl ?? SolidClient::serverUrl()
+            );
+        }
+
+        return 'Signing in to Solid failed: ' . $message;
+    }
+
     public static function getSolidServerUrl(): string
     {
         return SolidClient::serverUrl();

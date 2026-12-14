@@ -3,317 +3,201 @@
 namespace Fleetbase\Solid\Http\Controllers;
 
 use Fleetbase\Http\Controllers\Controller as BaseController;
+use Fleetbase\Solid\Exceptions\PodException;
 use Fleetbase\Solid\Models\SolidIdentity;
 use Fleetbase\Solid\Services\PodService;
 use Fleetbase\Solid\Services\ResourceSyncService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
+/**
+ * The console's pod browser.
+ *
+ * Every location is a `path` relative to the pod root (`''` is the root, `vehicles/` a folder,
+ * `vehicles/V-1.ttl` a file), sent as a query or body parameter so nested folders work. The old
+ * `{slug}` route segments could not carry a `/`, so nothing below the top level could be opened.
+ */
 class DataController extends BaseController
 {
-    protected PodService $podService;
-    protected ResourceSyncService $resourceSyncService;
-
-    public function __construct(PodService $podService, ResourceSyncService $resourceSyncService)
+    public function __construct(protected PodService $pods, protected ResourceSyncService $sync)
     {
-        $this->podService          = $podService;
-        $this->resourceSyncService = $resourceSyncService;
     }
 
     /**
-     * Get the user's pod data (root level folders and files).
+     * A folder's contents. `path` defaults to the pod root.
      */
-    public function index(Request $request)
+    public function index(Request $request): JsonResponse
     {
-        try {
-            $identity = SolidIdentity::current();
+        return $this->withPod($request, function (SolidIdentity $identity, string $podUrl) use ($request) {
+            $folderUrl = $this->pods->resolveUrl($podUrl, $this->path($request), true);
+            $path      = $this->pods->relativePath($podUrl, $folderUrl);
 
-            if (!$identity || !$identity->getAccessToken()) {
-                return response()->json(['error' => 'Not authenticated'], 401);
-            }
-
-            // Get the user's primary pod URL from their WebID
-            $profile = $this->podService->getProfileData($identity);
-            $webId   = $profile['webid'];
-            $podUrl  = $this->podService->getPodUrlFromWebId($webId);
-
-            Log::info('[DATA INDEX]', [
-                'webid'   => $webId,
-                'pod_url' => $podUrl,
-            ]);
-
-            // Get root level contents of the pod
-            $contents = $this->podService->getPodContents($identity, $podUrl);
-
-            return response()->json([
-                'pod_url'  => $podUrl,
-                'contents' => $contents,
-            ]);
-        } catch (\Throwable $e) {
-            Log::error('[DATA INDEX ERROR]', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-
-            return response()->json([
-                'error' => $e->getMessage(),
-            ], 500);
-        }
+            return [
+                'pod_url'     => $podUrl,
+                'folder_url'  => $folderUrl,
+                'path'        => $path,
+                'breadcrumbs' => $this->breadcrumbs($path),
+                'contents'    => $this->pods->listContainer($identity, $podUrl, $folderUrl),
+            ];
+        });
     }
 
     /**
-     * Get folder contents by slug.
+     * One file, with a text preview when it is small enough.
      */
-    public function showFolder(Request $request, string $slug)
+    public function showFile(Request $request): JsonResponse
     {
-        try {
-            $identity = SolidIdentity::current();
-
-            if (!$identity || !$identity->getAccessToken()) {
-                return response()->json(['error' => 'Not authenticated'], 401);
+        return $this->withPod($request, function (SolidIdentity $identity, string $podUrl) use ($request) {
+            $path = $this->path($request);
+            if ($path === '' || str_ends_with($path, '/')) {
+                throw new PodException('Choose a file, not a folder.', 422);
             }
 
-            $profile   = $this->podService->getProfileData($identity);
-            $webId     = $profile['webid'];
-            $podUrl    = $this->podService->getPodUrlFromWebId($webId);
-            $folderUrl = rtrim($podUrl, '/') . '/' . ltrim($slug, '/');
+            $file                = $this->pods->readFile($identity, $podUrl, $this->pods->resolveUrl($podUrl, $path));
+            $folder              = dirname((string) $file['path']);
+            $file['breadcrumbs'] = $this->breadcrumbs($folder === '.' ? '' : $folder . '/');
 
-            Log::info('[FOLDER SHOW]', [
-                'slug'       => $slug,
-                'folder_url' => $folderUrl,
-            ]);
-
-            $contents = $this->podService->getPodContents($identity, $folderUrl);
-
-            return response()->json([
-                'folder_url' => $folderUrl,
-                'slug'       => $slug,
-                'contents'   => $contents,
-            ]);
-        } catch (\Throwable $e) {
-            Log::error('[FOLDER SHOW ERROR]', [
-                'slug'  => $slug,
-                'error' => $e->getMessage(),
-            ]);
-
-            return response()->json([
-                'error' => $e->getMessage(),
-            ], 500);
-        }
+            return $file;
+        });
     }
 
     /**
-     * Create a new folder in the pod.
+     * Create a folder `name` inside the folder at `path`.
      */
-    public function createFolder(Request $request)
+    public function createFolder(Request $request): JsonResponse
     {
-        try {
-            $identity = SolidIdentity::current();
-
-            if (!$identity || !$identity->getAccessToken()) {
-                return response()->json(['error' => 'Not authenticated'], 401);
-            }
-
+        return $this->withPod($request, function (SolidIdentity $identity, string $podUrl) use ($request) {
             $request->validate([
-                'name' => 'required|string|max:255',
-                'path' => 'nullable|string',
+                // A folder name is one path segment: no slashes, and not "." or "..".
+                'name' => ['required', 'string', 'max:120', 'not_regex:#[/\\\\]#', 'not_in:.,..'],
+                'path' => ['nullable', 'string'],
+            ], [
+                'name.required'  => 'Enter a name for the folder.',
+                'name.not_regex' => 'A folder name cannot contain "/" or "\\".',
+                'name.not_in'    => 'Choose a folder name other than "." or "..".',
+                'name.max'       => 'Keep the folder name under 120 characters.',
             ]);
 
-            $folderName = $request->input('name');
-            $path       = $request->input('path', '');
+            $parentUrl = $this->pods->resolveUrl($podUrl, $this->path($request), true);
+            $folderUrl = $this->pods->createFolder($identity, $parentUrl, trim($request->string('name')->toString()));
 
-            $profile = $this->podService->getProfileData($identity);
-            $webId   = $profile['webid'];
-            $podUrl  = $this->podService->getPodUrlFromWebId($webId);
-
-            // Build parent URL (where to create the folder)
-            $parentUrl = rtrim($podUrl, '/') . '/';
-            if (!empty($path)) {
-                $parentUrl .= trim($path, '/') . '/';
-            }
-
-            Log::info('[FOLDER CREATE]', [
-                'name'       => $folderName,
-                'path'       => $path,
-                'parent_url' => $parentUrl,
-            ]);
-
-            // Check if parent URL is writable before attempting folder creation
-            $aclService = app(\Fleetbase\Solid\Services\AclService::class);
-
-            if (!$aclService->isWritable($identity, $parentUrl)) {
-                Log::warning('[FOLDER CREATE] Location not writable', [
-                    'parent_url' => $parentUrl,
-                    'webid'      => $webId,
-                ]);
-
-                // Find writable locations
-                $writableLocations = $aclService->findWritableLocations($identity, $profile);
-
-                if (!empty($writableLocations)) {
-                    $suggestion = array_values($writableLocations)[0];
-
-                    return response()->json([
-                        'success'            => false,
-                        'error'              => 'Cannot create folder at specified location. You do not have write permissions.',
-                        'suggestion'         => "Try creating the folder at: {$suggestion}",
-                        'writable_locations' => $writableLocations,
-                    ], 403);
-                }
-
-                return response()->json([
-                    'success' => false,
-                    'error'   => 'No writable locations found in your pod.',
-                    'help'    => 'You may need to configure ACL permissions. See: https://docs.solidproject.org/managing-permissions',
-                ], 403);
-            }
-
-            // Use POST with Slug header (Solid Protocol standard)
-            $result = $this->podService->createFolder($identity, $parentUrl, $folderName);
-
-            return response()->json([
-                'success'    => $result,
-                'folder_url' => $parentUrl . $folderName . '/',
-                'message'    => "Folder '{$folderName}' created successfully",
-            ]);
-        } catch (\Throwable $e) {
-            Log::error('[FOLDER CREATE ERROR]', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'error'   => $e->getMessage(),
-            ], 500);
-        }
+            return [
+                'folder_url' => $folderUrl,
+                'path'       => $this->pods->relativePath($podUrl, $folderUrl),
+            ];
+        });
     }
 
     /**
-     * Delete a folder or file.
+     * Delete files and folders. A folder goes with everything inside it.
      */
-    public function deleteItem(Request $request, string $type, string $slug)
+    public function delete(Request $request): JsonResponse
     {
-        try {
-            $identity = SolidIdentity::current();
-
-            if (!$identity || !$identity->getAccessToken()) {
-                return response()->json(['error' => 'Not authenticated'], 401);
-            }
-
-            $profile = $this->podService->getProfileData($identity);
-            $webId   = $profile['webid'];
-            $podUrl  = $this->podService->getPodUrlFromWebId($webId);
-            $itemUrl = rtrim($podUrl, '/') . '/' . ltrim($slug, '/');
-
-            // Add trailing slash for folders
-            if ($type === 'folder') {
-                $itemUrl = rtrim($itemUrl, '/') . '/';
-            }
-
-            Log::info('[ITEM DELETE]', [
-                'type'     => $type,
-                'slug'     => $slug,
-                'item_url' => $itemUrl,
-            ]);
-
-            $result = $this->podService->deleteResource($identity, $itemUrl);
-
-            return response()->json([
-                'success' => $result,
-                'message' => $result ? ucfirst($type) . ' deleted successfully' : 'Failed to delete ' . $type,
-            ]);
-        } catch (\Throwable $e) {
-            Log::error('[ITEM DELETE ERROR]', [
-                'type'  => $type,
-                'slug'  => $slug,
-                'error' => $e->getMessage(),
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'error'   => $e->getMessage(),
-            ], 500);
-        }
-    }
-
-    /**
-     * Import Fleetops resources into the user's pod.
-     */
-    public function importResources(Request $request)
-    {
-        try {
-            $identity = SolidIdentity::current();
-
-            if (!$identity || !$identity->getAccessToken()) {
-                return response()->json(['error' => 'Not authenticated'], 401);
-            }
-
+        return $this->withPod($request, function (SolidIdentity $identity, string $podUrl) use ($request) {
             $request->validate([
-                'resource_types'   => 'required|array',
-                'resource_types.*' => 'in:vehicles,drivers,contacts,orders',
-            ]);
+                'paths'   => ['required', 'array', 'min:1', 'max:200'],
+                'paths.*' => ['required', 'string'],
+            ], ['paths.required' => 'Choose at least one file or folder to delete.']);
 
-            $resourceTypes = $request->input('resource_types');
-
-            // Use the authenticated user's pod (from their WebID)
-            $profile = $this->podService->getProfileData($identity);
-            $webId   = $profile['webid'];
-            $podUrl  = $this->podService->getPodUrlFromWebId($webId);
-
-            Log::info('[IMPORTING RESOURCES]', [
-                'pod_url'        => $podUrl,
-                'webid'          => $webId,
-                'resource_types' => $resourceTypes,
-            ]);
-
-            // Check if pod URL is writable before importing
-            $aclService = app(\Fleetbase\Solid\Services\AclService::class);
-
-            if (!$aclService->isWritable($identity, $podUrl)) {
-                Log::warning('[IMPORT RESOURCES] Pod root not writable', [
-                    'pod_url' => $podUrl,
-                    'webid'   => $webId,
-                ]);
-
-                // Find writable locations
-                $writableLocations = $aclService->findWritableLocations($identity, $profile);
-
-                if (!empty($writableLocations)) {
-                    return response()->json([
-                        'success'            => false,
-                        'error'              => 'Cannot import resources to pod root. You do not have write permissions.',
-                        'writable_locations' => $writableLocations,
-                        'help'               => 'Resources can only be imported to writable locations.',
-                    ], 403);
-                }
-
-                return response()->json([
-                    'success' => false,
-                    'error'   => 'No writable locations found in your pod.',
-                    'help'    => 'You may need to configure ACL permissions. See: https://docs.solidproject.org/managing-permissions',
-                ], 403);
+            $deleted = 0;
+            foreach ((array) $request->input('paths') as $path) {
+                $deleted += $this->pods->delete($identity, $podUrl, $this->pods->resolveUrl($podUrl, is_string($path) ? $path : ''));
             }
 
-            $result = $this->resourceSyncService->importResources($identity, $podUrl, $resourceTypes);
+            return ['deleted' => $deleted];
+        });
+    }
 
-            return response()->json([
-                'success'        => true,
-                'imported'       => $result['imported'],
-                'imported_count' => $result['total_count'],
-                'errors'         => $result['errors'],
-                'message'        => "Successfully imported {$result['total_count']} resources",
-            ]);
+    /**
+     * How many records of each kind the current organization has, for the export dialog.
+     */
+    public function counts(): JsonResponse
+    {
+        try {
+            return response()->json(['counts' => $this->sync->counts((string) session('company'))]);
         } catch (\Throwable $e) {
-            Log::error('[IMPORT RESOURCES ERROR]', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
+            Log::error('[Solid] Counting records for export failed.', ['error' => $e->getMessage()]);
 
-            return response()->json([
-                'success' => false,
-                'error'   => $e->getMessage(),
-            ], 500);
+            return response()->json(['errors' => ['The number of records could not be counted. Fleet-Ops may not be installed.']], 500);
         }
+    }
+
+    /**
+     * Export Fleet-Ops records to the pod as Turtle.
+     */
+    public function importResources(Request $request): JsonResponse
+    {
+        return $this->withPod($request, function (SolidIdentity $identity, string $podUrl) use ($request) {
+            $request->validate([
+                'resource_types'   => ['required', 'array', 'min:1'],
+                'resource_types.*' => ['in:' . implode(',', array_keys(ResourceSyncService::RESOURCE_TYPES))],
+                'path'             => ['nullable', 'string'],
+            ], ['resource_types.required' => 'Choose at least one kind of record to export.']);
+
+            $targetUrl = $this->pods->resolveUrl($podUrl, $this->path($request), true);
+
+            if (!$this->pods->canWrite($identity, $targetUrl)) {
+                throw new PodException('Your WebID cannot write to ' . ($this->pods->relativePath($podUrl, $targetUrl) ?: 'the pod root') . '. Choose a folder you can write to, or give your WebID write access in the pod.', 403);
+            }
+
+            $result = $this->sync->importResources($identity, $targetUrl, array_values(array_filter((array) $request->input('resource_types'), 'is_string')), (string) session('company'));
+
+            return [
+                'target_url' => $targetUrl,
+                'path'       => $this->pods->relativePath($podUrl, $targetUrl),
+                ...$result,
+            ];
+        });
+    }
+
+    /**
+     * Run $callback for the signed-in Solid identity and answer with its result as JSON.
+     *
+     * Validation errors answer 422 with their messages; PodException with its own status and
+     * message. Anything else is logged and answered with a generic 502, so a server error does
+     * not leak a stack trace or internal URL to the console.
+     */
+    private function withPod(Request $request, \Closure $callback): JsonResponse
+    {
+        try {
+            $identity = SolidIdentity::current();
+            if (!$identity->getAccessToken()) {
+                throw new PodException('Sign in to Solid first.', 409, 'solid_unauthenticated');
+            }
+
+            return response()->json($callback($identity, $this->pods->getProfileData($identity)['pod_url']));
+        } catch (ValidationException $e) {
+            return response()->json(['errors' => collect($e->errors())->flatten()->values()], 422);
+        } catch (PodException $e) {
+            return response()->json(['errors' => [$e->getMessage()], 'reason' => $e->reason], $e->status());
+        } catch (\Throwable $e) {
+            Log::error('[Solid] A pod request failed.', ['route' => $request->path(), 'error' => $e->getMessage()]);
+
+            return response()->json(['errors' => ['The Solid server could not be reached. Check the Solid server settings and try again.']], 502);
+        }
+    }
+
+    private function path(Request $request): string
+    {
+        $path = $request->input('path');
+
+        return is_string($path) ? $path : '';
+    }
+
+    /**
+     * @return list<array{name: string, path: string}>
+     */
+    private function breadcrumbs(string $path): array
+    {
+        $crumbs  = [];
+        $current = '';
+        foreach (array_filter(explode('/', $path), static fn ($segment) => $segment !== '') as $segment) {
+            $current .= $segment . '/';
+            $crumbs[] = ['name' => $segment, 'path' => $current];
+        }
+
+        return $crumbs;
     }
 }
