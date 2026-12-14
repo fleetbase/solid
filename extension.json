@@ -1,6 +1,6 @@
 {
     "name": "Solid",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "description": "Solid Protocol Extension to Store and Share Data with Fleetbase",
     "repository": "https://github.com/fleetbase/solid",
     "license": "AGPL-3.0-or-later",
@@ -14,7 +14,7 @@
     "listing": {
         "subtitle": "Store and share Fleetbase data in Solid pods",
         "description": "docs/listing.md",
-        "promotional_text": "Link a Solid WebID to your organization, manage your pod from the console and export Fleet-Ops records to it as linked data you control.",
+        "promotional_text": "Link a Solid WebID, browse and manage your pod from the console, and export Fleet-Ops records to it as linked data you control.",
         "category": "collaboration-and-communication-tools",
         "tags": [
             "solid",
@@ -37,16 +37,16 @@
             "terms": "https://fleetbase.io/terms"
         },
         "highlights": [
-            "Sign in with your Solid WebID through Solid-OIDC",
-            "Browse your pod, create folders and delete files from the console",
-            "Export vehicles, drivers, contacts and orders to your pod as Turtle",
+            "Sign in with your Solid WebID through Solid-OIDC, with sessions that renew themselves",
+            "Browse nested folders, preview documents beside the list, create folders and delete files",
+            "Export vehicles, drivers, contacts and orders to any folder in your pod as Turtle",
             "Write access checked before anything is written to the pod"
         ],
         "setup_steps": [
             "An admin opens Admin, then Solid Protocol, then Solid Server Config",
-            "Set the Solid server host, port and TLS, and save",
+            "Pick a public Solid server or enter your server's URL, test the connection, and save",
             "Open Solid from the console header and sign in with your WebID",
-            "Open Data to browse your pod, or import your Fleet-Ops records into it"
+            "Open Pod data to browse your pod, or export your Fleet-Ops records into it"
         ]
     }
 }

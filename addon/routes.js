@@ -2,8 +2,6 @@ import buildRoutes from 'ember-engines/routes';
 
 export default buildRoutes(function () {
     this.route('home', { path: '/' });
-    this.route('account');
-    this.route('data', function () {
-        this.route('content', { path: '/:slug' });
-    });
+    // The pod browser. `?path=` is the folder, `?file=` the document previewed beside it.
+    this.route('data', function () {});
 });

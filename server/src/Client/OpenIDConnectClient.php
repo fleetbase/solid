@@ -248,10 +248,44 @@ final class OpenIDConnectClient
     /**
      * Register Fleetbase as a client with the provider (RFC 7591).
      *
-     * @param array<string, mixed> $options
-     *
      * @throws OpenIDConnectClientException
      */
+    /**
+     * Use the registration saved at an earlier sign-in, when it is still valid for this
+     * provider and redirect URI. Returns whether it did.
+     *
+     * Registering again on every sign-in leaves a new client on the provider each time, and
+     * the provider then asks the user to approve Fleetbase again every time, because its
+     * "remember this client" applies to one client id.
+     */
+    public function reuseRegistration(string $clientName = CLIENT_NAME): bool
+    {
+        $saved = $this->stateStore->get($this->clientCredentialsKey($clientName));
+        if (!is_string($saved) || $saved === '') {
+            return false;
+        }
+
+        $credentials = json_decode($saved);
+        if (!$credentials instanceof \stdClass || !isset($credentials->client_id) || !is_string($credentials->client_id)) {
+            return false;
+        }
+
+        $redirectUris = is_array($credentials->redirect_uris ?? null) ? $credentials->redirect_uris : [];
+        if ($this->redirectUri === null || !in_array($this->redirectUri, $redirectUris, true)) {
+            return false;
+        }
+
+        $issuer = $this->getOpenIdConfiguration()->issuer ?? null;
+        if (!is_string($issuer) || ($credentials->registered_issuer ?? null) !== $issuer) {
+            return false;
+        }
+
+        $this->issuer = $issuer;
+        $this->applyClientCredentials($credentials);
+
+        return true;
+    }
+
     public function register(array $options = []): self
     {
         $clientName      = self::stringOption($options, 'clientName') ?? $this->clientName;
@@ -373,6 +407,14 @@ final class OpenIDConnectClient
             'code_challenge'        => self::codeChallenge($codeVerifier),
             'code_challenge_method' => $this->codeChallengeMethod,
         ];
+
+        // node-oidc-provider (Community Solid Server, and most Solid identity providers)
+        // drops `offline_access`, and so issues no refresh token, unless the request also
+        // asks for consent. Without a refresh token the session ends when the access token
+        // expires, after about an hour.
+        if (in_array('offline_access', $this->scopes, true)) {
+            $params['prompt'] = 'consent';
+        }
 
         Log::info('[Solid OIDC] Redirecting to the provider for authorization.', [
             'identity_uuid' => $this->identity?->uuid,
@@ -751,7 +793,11 @@ final class OpenIDConnectClient
      */
     private function resolveDiscoveryBase(): string
     {
-        $configured = self::config('solid.oidc.issuer') ?? self::config('solid.oidc_issuer');
+        // The Solid client knows the issuer saved with the server (or SOLID_OIDC_ISSUER when
+        // nothing is saved); without one, fall back to the env config directly.
+        $configured = $this->solid instanceof SolidClient
+            ? $this->solid->getIssuer()
+            : (self::config('solid.oidc.issuer') ?? self::config('solid.oidc_issuer'));
 
         if (is_string($configured) && $configured !== '') {
             return $configured;
@@ -844,9 +890,16 @@ final class OpenIDConnectClient
     {
         // TTL 0 means "no expiry": a registration must outlive any single sign-in,
         // and re-registering on every login would leak clients on the provider.
+        // The issuer is saved with the registration so a later sign-in can tell whether
+        // it still belongs to the configured provider (see reuseRegistration()).
+        $saved = clone $credentials;
+        if (is_string($this->issuer ?? null) && $this->issuer !== '') {
+            $saved->registered_issuer = $this->issuer;
+        }
+
         $this->stateStore->put(
             $this->clientCredentialsKey($clientName),
-            (string) json_encode($credentials),
+            (string) json_encode($saved),
             self::intConfig('solid.oidc.client_credentials_ttl', 0)
         );
     }

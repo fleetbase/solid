@@ -82,7 +82,9 @@ class DPoPKeyPairTest extends TestCase
 
         $this->assertSame('dpop+jwt', $header['typ']);
         $this->assertSame('RS256', $header['alg']);
-        $this->assertSame(self::$keyPair->publicJwk(), $header['jwk']);
+        // Solid's access-token verifier requires `alg` on the embedded key and answers 401
+        // without it.
+        $this->assertSame(self::$keyPair->publicJwk() + ['alg' => 'RS256'], $header['jwk']);
     }
 
     public function testItBindsTheProofToTheMethodAndUri(): void

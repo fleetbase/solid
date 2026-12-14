@@ -34,19 +34,18 @@ Route::prefix(config('solid.api.routing.prefix', 'solid'))->namespace('Fleetbase
                             $router->get('authentication-status', 'SolidController@getAuthenticationStatus');
                             $router->post('logout', 'SolidController@logout');
 
-                            // Account
-                            $router->get('account', 'SolidController@getAccountIndex');
-
-                            // Data management routes (single-pod architecture)
+                            // Pod browser: every location is a pod-relative `path`
                             $router->get('data', 'DataController@index');
-                            $router->get('data/folder/{slug}', 'DataController@showFolder');
+                            $router->get('data/file', 'DataController@showFile');
                             $router->post('data/folder', 'DataController@createFolder');
-                            $router->delete('data/{type}/{slug}', 'DataController@deleteItem');
+                            $router->post('data/delete', 'DataController@delete');
+                            $router->get('data/counts', 'DataController@counts');
                             $router->post('data/import', 'DataController@importResources');
 
                             // Server configuration
                             $router->get('server-config', 'SolidController@getServerConfig');
                             $router->post('server-config', 'SolidController@saveServerConfig');
+                            $router->post('server-config/test', 'SolidController@testServerConfig');
                         });
 
                         $router->group(['prefix' => 'oidc'], function ($router) {

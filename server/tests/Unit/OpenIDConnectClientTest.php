@@ -147,6 +147,8 @@ class OpenIDConnectClientTest extends OidcTestCase
         $this->assertSame(self::CLIENT_ID, $query['client_id']);
         $this->assertSame(self::REDIRECT_URI, $query['redirect_uri']);
         $this->assertSame('openid webid offline_access', $query['scope']);
+        // Without consent, node-oidc-provider drops offline_access and issues no refresh token.
+        $this->assertSame('consent', $query['prompt']);
         $this->assertSame('S256', $query['code_challenge_method']);
         $this->assertNotEmpty($query['state']);
         $this->assertNotEmpty($query['nonce']);
@@ -672,6 +674,42 @@ class OpenIDConnectClientTest extends OidcTestCase
 
         $this->assertSame('saved-client', $restored->getClientID());
         $this->assertSame('saved-secret', $restored->getClientSecret());
+    }
+
+    public function testASavedRegistrationIsReusedForTheSameProviderAndRedirectUri(): void
+    {
+        // Registering on every sign-in made the provider ask for consent every time.
+        $this->transport->queue(self::REGISTER, ['client_id' => 'saved-client', 'redirect_uris' => [self::REDIRECT_URI]], 201);
+        $this->client()->register(['redirectUri' => self::REDIRECT_URI, 'saveCredentials' => true]);
+
+        $client = $this->client(['clientID' => null]);
+
+        $this->assertTrue($client->reuseRegistration());
+        $this->assertSame('saved-client', $client->getClientID());
+    }
+
+    public function testASavedRegistrationForAnotherRedirectUriIsNotReused(): void
+    {
+        $this->transport->queue(self::REGISTER, ['client_id' => 'saved-client', 'redirect_uris' => ['https://old.example.test/callback']], 201);
+        $this->client()->register(['redirectUri' => self::REDIRECT_URI, 'saveCredentials' => true]);
+
+        $this->assertFalse($this->client(['clientID' => null])->reuseRegistration());
+    }
+
+    public function testARegistrationSavedForAnotherProviderIsNotReused(): void
+    {
+        $this->stateStore->put('client_credentials:fleetbase-v2', (string) json_encode([
+            'client_id'         => 'other-provider-client',
+            'redirect_uris'     => [self::REDIRECT_URI],
+            'registered_issuer' => 'https://other-provider.example.test',
+        ]), 0);
+
+        $this->assertFalse($this->client(['clientID' => null])->reuseRegistration());
+    }
+
+    public function testNothingIsReusedWithoutASavedRegistration(): void
+    {
+        $this->assertFalse($this->client(['clientID' => null])->reuseRegistration());
     }
 
     public function testARegistrationIsStoredWithoutAnExpiryByDefault(): void

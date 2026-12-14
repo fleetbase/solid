@@ -1,8 +1,14 @@
-<a href="#" {{on "click" this.onClick}} class={{@column.anchorClass}} disabled={{not @value}} ...attributes>
-    {{#if (has-block)}}
-        {{yield}}
+<a
+    href="javascript:;"
+    {{on "click" this.onClick}}
+    class="inline-flex items-center {{if @row.isActive 'font-semibold text-blue-600 dark:text-blue-400'}} {{@column.anchorClass}}"
+    aria-current={{if @row.isActive "true"}}
+    ...attributes
+>
+    {{#if (eq @row.type "folder")}}
+        <FaIcon @icon="folder" @size="sm" class="mr-2 text-amber-500" />
     {{else}}
-        <FaIcon @icon={{@row.type}} @size="xs" class="mr-1" />
-        <span class={{@column.anchorSpanClass}}>{{or @value @column.anchorText "-"}}</span>
+        <FaIcon @icon="file-lines" @size="sm" class="mr-2 {{if @row.isActive 'text-blue-500' 'text-violet-400'}}" />
     {{/if}}
+    <span class={{@column.anchorSpanClass}}>{{or @value "-"}}</span>
 </a>

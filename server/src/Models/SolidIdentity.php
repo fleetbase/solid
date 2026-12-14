@@ -7,7 +7,7 @@ use Fleetbase\Models\Company;
 use Fleetbase\Models\Model;
 use Fleetbase\Models\User;
 use Fleetbase\Solid\Client\SolidClient;
-use Fleetbase\Support\Utils;
+use Fleetbase\Solid\Support\Utils;
 use Fleetbase\Traits\HasUuid;
 use Illuminate\Support\Str;
 
@@ -135,9 +135,21 @@ class SolidIdentity extends Model
         return is_string($webId) && $webId !== '' ? $webId : null;
     }
 
-    public function getRedirectUri(array $query = [], int $port = 8000): string
+    /**
+     * Where the Solid provider sends the browser back after sign-in.
+     *
+     * Built from the API's own URL. It used to force port 8000 onto the host, which only
+     * matched a local docker install: anywhere else the provider redirected to
+     * `https://api.example.com:8000/...`, a port nothing listens on, and sign-in failed.
+     *
+     * @param array<string, mixed> $query
+     */
+    public function getRedirectUri(array $query = []): string
     {
-        return Utils::apiUrl('solid/int/v1/oidc/complete-registration/' . $this->identifier, $query, $port);
+        // The identity's uuid, not its one-time `identifier`: a redirect URI that stays the
+        // same lets the client registration be reused across sign-ins. The callback is still
+        // bound to this sign-in by the `state` it must carry.
+        return Utils::publicApiUrl('solid/int/v1/oidc/complete-registration/' . $this->uuid, $query);
     }
 
     public function generateRequestCode(): SolidIdentity
@@ -198,10 +210,55 @@ class SolidIdentity extends Model
         return $solidIdentity;
     }
 
+    /**
+     * Send a request to the Solid server as this identity.
+     *
+     * When the server answers 401 and a refresh token is held, the tokens are refreshed once
+     * and the request is retried. Without this every Solid session ended when its access
+     * token expired (an hour on Community Solid Server) even though the provider had issued a
+     * refresh token for exactly that.
+     */
     public function request(string $method, string $uri, string|array $data = [], array $options = [])
     {
-        $solidClient = new SolidClient(['identity' => $this]);
+        $response = (new SolidClient(['identity' => $this]))->requestWithIdentity($this, $method, $uri, $data, $options);
 
-        return $solidClient->requestWithIdentity($this, $method, $uri, $data, $options);
+        if ($response->status() === 401 && empty($options['withoutAuth']) && $this->refreshTokens()) {
+            $response = (new SolidClient(['identity' => $this]))->requestWithIdentity($this, $method, $uri, $data, $options);
+        }
+
+        return $response;
+    }
+
+    /**
+     * Exchange the refresh token for new tokens. Returns whether that worked.
+     *
+     * The claims verified at sign-in are kept when the refresh response carries no new
+     * id_token, and so is the refresh token when the provider does not rotate it.
+     */
+    public function refreshTokens(): bool
+    {
+        $refreshToken = $this->getRefreshToken();
+        if ($refreshToken === null) {
+            return false;
+        }
+
+        try {
+            $client   = SolidClient::create(['identity' => $this, 'restore' => true]);
+            $response = $client->oidc->refreshToken($refreshToken);
+            $previous = (array) ($this->token_response ?? []);
+            $merged   = (object) array_merge($previous, (array) $response);
+            $claims   = $client->oidc->getVerifiedClaims() ?: (array) ($previous['id_token_claims'] ?? []);
+
+            $this->storeTokenResponse($merged, $claims);
+
+            return true;
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('[Solid] Refreshing the Solid tokens failed; the user has to sign in to Solid again.', [
+                'identity_uuid' => $this->uuid,
+                'error'         => $e->getMessage(),
+            ]);
+
+            return false;
+        }
     }
 }

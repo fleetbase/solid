@@ -1,140 +1,160 @@
-<Layout::Section::Header @title="Solid for Fleetbase">
+<Layout::Section::Header @title="Overview">
     {{#if this.isAuthenticated}}
-        <Button @icon="refresh" @onClick={{perform this.refreshStatus}} @helpText="Refresh Status" @isLoading={{this.refreshStatus.isRunning}} class="mr-2" />
-        <Button @icon="sign-out-alt" @onClick={{perform this.logout}} @helpText="Logout" @type="danger" @isLoading={{this.logout.isRunning}} @disabled={{or this.refreshStatus.isRunning this.checkAuthenticationStatus.isRunning}} />
+        <Button @icon="rotate" @onClick={{this.refresh}} @helpText="Refresh" class="mr-2" />
+        <Button @icon="right-from-bracket" @text="Sign out of Solid" @onClick={{perform this.logout}} @isLoading={{this.logout.isRunning}} />
     {{/if}}
 </Layout::Section::Header>
 
-<Layout::Section::Body class="solid-fleetbase-home-container overflow-y-scroll h-full">
-    {{#if this.checkAuthenticationStatus.isRunning}}
-        <div class="flex items-center justify-center h-64">
-            <div class="text-center">
-                <Spinner class="mb-4" />
-                <p class="text-gray-600 dark:text-gray-400">Checking authentication status...</p>
-            </div>
-        </div>
-    {{else}}
-        {{#if this.isAuthenticated}}
-            <div class="max-w-4xl mx-auto space-y-4">
-                <div class="pb-4">
-                    <h1 class="text-3xl font-bold text-gray-900 dark:text-white">Welcome back!</h1>
-                    <p class="text-gray-600 dark:text-gray-400">You are successfully connected to your Solid storage.</p>
-                </div>
+<Layout::Section::Body class="overflow-y-auto h-full" {{did-insert this.showRedirectMessages}}>
+    {{#if this.isAuthenticated}}
+        <div class="p-6 max-w-6xl space-y-5">
+            {{#if this.status.error}}
+                <InfoBlock @type="warning" @icon="triangle-exclamation" @text={{this.status.error}} />
+            {{/if}}
 
-                <ContentPanel @title="Your Solid Identity" @open={{true}} @wrapperClass="bordered-classic">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Profile Information</h3>
-                            <div class="space-y-3">
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Name</label>
-                                    <p class="text-gray-900 dark:text-white">{{this.userName}}</p>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Email</label>
-                                    <p class="text-gray-900 dark:text-white">{{this.userEmail}}</p>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">WebID</label>
-                                    <p class="text-sm text-blue-600 dark:text-blue-400 break-all">{{this.webId}}</p>
-                                </div>
-                            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <section class="lg:col-span-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6" aria-label="Your Solid identity">
+                    <div class="flex items-center gap-4 mb-4">
+                        <div
+                            class="w-12 h-12 flex-none rounded-full bg-violet-100 dark:bg-violet-900 text-violet-800 dark:text-violet-200 text-xl font-bold flex items-center justify-center"
+                            aria-hidden="true"
+                        >{{this.initial}}</div>
+                        <div class="flex-1 min-w-0">
+                            <div class="text-base font-semibold text-gray-900 dark:text-white truncate">{{this.displayName}}</div>
+                            {{#unless this.profile.name}}
+                                <div class="text-sm text-gray-500 dark:text-gray-400">No name in your Solid profile. Add one on your Solid server and it shows here.</div>
+                            {{/unless}}
                         </div>
-                        <div>
-                            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Storage Information</h3>
-                            {{#if this.hasStorageLocations}}
-                                <div class="space-y-2">
-                                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Storage Locations</label>
-                                    {{#each this.storageLocations as |location|}}
-                                        <div class="bg-gray-50 dark:bg-gray-700 p-2 rounded text-sm">
-                                            <p class="text-blue-600 dark:text-blue-400 break-all">{{location}}</p>
-                                        </div>
-                                    {{/each}}
-                                </div>
-                            {{else}}
-                                <p class="text-gray-600 dark:text-gray-400">No storage locations found</p>
-                            {{/if}}
-                        </div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+                            <span class="w-2 h-2 rounded-full bg-green-500" aria-hidden="true"></span>Connected
+                        </span>
                     </div>
-                </ContentPanel>
-
-                <ContentPanel @title="Connection Status" @open={{true}} @wrapperClass="bordered-classic">
-                    <div class="space-y-3">
-                        <div class="flex items-center">
-                            <div class="w-3 h-3 bg-green-500 rounded-full mr-3"></div>
-                            <span class="text-gray-900 dark:text-white">Connected to Solid server</span>
+                    <dl class="text-sm divide-y divide-gray-200 dark:divide-gray-700 border-t border-gray-200 dark:border-gray-700">
+                        <div class="flex items-center gap-3 py-3">
+                            <dt class="w-28 flex-none text-gray-500 dark:text-gray-400">WebID</dt>
+                            <dd class="flex-1 min-w-0 font-mono text-xs text-gray-900 dark:text-gray-100 break-all">{{this.profile.webid}}</dd>
+                            <Button @size="xs" @icon="copy" @helpText="Copy WebID" @onClick={{fn this.copy this.profile.webid "WebID"}} />
                         </div>
-                        <div class="flex items-center">
-                            <div class="w-3 h-3 bg-green-500 rounded-full mr-3"></div>
-                            <span class="text-gray-900 dark:text-white">Authentication active</span>
+                        <div class="flex items-center gap-3 py-3">
+                            <dt class="w-28 flex-none text-gray-500 dark:text-gray-400">Pod</dt>
+                            <dd class="flex-1 min-w-0 font-mono text-xs text-gray-900 dark:text-gray-100 break-all">{{this.profile.pod_url}}</dd>
+                            <Button @size="xs" @icon="copy" @helpText="Copy pod URL" @onClick={{fn this.copy this.profile.pod_url "Pod URL"}} />
                         </div>
-                        {{#if this.hasStorageLocations}}
-                            <div class="flex items-center">
-                                <div class="w-3 h-3 bg-green-500 rounded-full mr-3"></div>
-                                <span class="text-gray-900 dark:text-white">{{this.storageLocations.length}} storage location(s) available</span>
+                        {{#if this.profile.email}}
+                            <div class="flex items-center gap-3 py-3">
+                                <dt class="w-28 flex-none text-gray-500 dark:text-gray-400">Email</dt>
+                                <dd class="flex-1 min-w-0 text-gray-900 dark:text-gray-100 break-all">{{this.profile.email}}</dd>
                             </div>
                         {{/if}}
-                    </div>
-                </ContentPanel>
+                        <div class="flex items-center gap-3 py-3">
+                            <dt class="w-28 flex-none text-gray-500 dark:text-gray-400">Solid server</dt>
+                            <dd class="flex-1 min-w-0 font-mono text-xs text-gray-900 dark:text-gray-100 break-all">{{this.status.server}}</dd>
+                        </div>
+                        {{#if this.connectedAt}}
+                            <div class="flex items-center gap-3 py-3">
+                                <dt class="w-28 flex-none text-gray-500 dark:text-gray-400">Signed in</dt>
+                                <dd class="flex-1 min-w-0 text-gray-900 dark:text-gray-100">{{this.connectedAt}} · the session renews itself, so you stay signed in until you sign out</dd>
+                            </div>
+                        {{/if}}
+                    </dl>
+                </section>
+
+                <div class="flex flex-col gap-5">
+                    <button
+                        type="button"
+                        class="text-left rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5 hover:border-blue-400 dark:hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        {{on "click" this.openData}}
+                    >
+                        <FaIcon @icon="folder-open" class="text-blue-500 text-lg" />
+                        <span class="block mt-2 text-sm font-semibold text-gray-900 dark:text-white">Browse pod data</span>
+                        <span class="block mt-1 text-sm text-gray-500 dark:text-gray-400">Folders and files in your pod, with previews.</span>
+                    </button>
+                    <button
+                        type="button"
+                        class="text-left rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5 hover:border-blue-400 dark:hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        {{on "click" this.exportRecords}}
+                    >
+                        <FaIcon @icon="file-export" class="text-violet-500 text-lg" />
+                        <span class="block mt-2 text-sm font-semibold text-gray-900 dark:text-white">Export Fleet-Ops records</span>
+                        <span class="block mt-1 text-sm text-gray-500 dark:text-gray-400">Write vehicles, drivers, contacts and orders to your pod.</span>
+                    </button>
+                </div>
             </div>
-        {{else}}
-            <div class="max-w-2xl mx-auto text-center">
-                <div class="mb-8">
-                    <FaIcon @icon="shield-alt" @size="4x" class="text-gray-400 dark:text-gray-600 mb-4" />
-                    <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-4">Welcome to Solid for Fleetbase</h1>
-                    <p class="text-lg text-gray-600 dark:text-gray-400 mb-8">
-                        Connect your Fleetbase account with Solid to manage your data in a decentralized way.
-                    </p>
+
+            {{#if this.permissions}}
+                <section class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5">
+                    <h2 class="text-sm font-semibold text-gray-900 dark:text-white">What Fleetbase can do in your pod</h2>
+                    <p class="mt-1 mb-4 text-xs text-gray-500 dark:text-gray-400">Checked when this page loads, from the access your Solid server reports for your pod.</p>
+                    <ul class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+                        {{#each this.permissions as |permission|}}
+                            <li class="flex items-start gap-2">
+                                {{#if permission.allowed}}
+                                    <FaIcon @icon="check" class="text-green-500 mt-0.5" />
+                                    <span class="text-gray-900 dark:text-gray-100">{{permission.label}}</span>
+                                {{else}}
+                                    <FaIcon @icon="xmark" class="text-amber-500 mt-0.5" />
+                                    <span class="text-gray-900 dark:text-gray-100">{{permission.label}}<span
+                                            class="block text-xs text-gray-500 dark:text-gray-400"
+                                        >{{permission.missing}}</span></span>
+                                {{/if}}
+                            </li>
+                        {{/each}}
+                    </ul>
+                </section>
+            {{/if}}
+        </div>
+    {{else}}
+        <div class="p-6 md:p-10">
+            <div class="max-w-4xl mx-auto space-y-8">
+                <div class="flex flex-wrap items-start gap-5">
+                    <SolidBrandIcon @options={{hash width=56 height=56}} />
+                    <div class="flex-1 min-w-[280px]">
+                        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Connect Fleetbase to your Solid pod</h1>
+                        <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-400 max-w-2xl">A Solid pod is personal data storage you control. Sign in with your WebID and Fleetbase
+                            can browse your pod and write your Fleet-Ops vehicles, drivers, contacts and orders to it as linked data.</p>
+                    </div>
                 </div>
 
-                <ContentPanel @title="Getting Started" @open={{true}} @wrapperClass="bordered-classic">
-                    <div class="text-left space-y-4">
-                        <div class="flex items-start">
-                            <div class="flex-shrink-0 w-8 h-8 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center mr-4">
-                                <span class="text-blue-600 dark:text-blue-400 font-semibold">1</span>
-                            </div>
-                            <div>
-                                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Sign up for a Solid account</h3>
-                                <p class="text-gray-600 dark:text-gray-400">Create your Solid account and WebID to get started with decentralized data storage.</p>
-                            </div>
-                        </div>
-                        <div class="flex items-start">
-                            <div class="flex-shrink-0 w-8 h-8 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center mr-4">
-                                <span class="text-blue-600 dark:text-blue-400 font-semibold">2</span>
-                            </div>
-                            <div>
-                                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Connect your account</h3>
-                                <p class="text-gray-600 dark:text-gray-400">Authenticate with your Solid provider to enable data synchronization.</p>
-                            </div>
-                        </div>
-                        <div class="flex items-start">
-                            <div class="flex-shrink-0 w-8 h-8 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center mr-4">
-                                <span class="text-blue-600 dark:text-blue-400 font-semibold">3</span>
-                            </div>
-                            <div>
-                                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Sync your data</h3>
-                                <p class="text-gray-600 dark:text-gray-400">Sync vehicles, drivers, and orders from Fleetbase to your Solid storage.</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="mt-8 text-center">
-                        <Button @text="Connect to Solid" @icon="link" @type="primary" @size="lg" @onClick={{perform this.authenticate}} @isLoading={{this.authenticate.isRunning}} />
-                    </div>
-                </ContentPanel>
+                <ol class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <li class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5">
+                        <span class="text-xs font-semibold text-violet-600 dark:text-violet-400">STEP 1</span>
+                        <span class="block mt-1 text-sm font-semibold text-gray-900 dark:text-white">Sign in with Solid</span>
+                        <span class="block mt-1 text-sm text-gray-500 dark:text-gray-400">You approve Fleetbase on your Solid server's own page. Fleetbase never sees your Solid password.</span>
+                    </li>
+                    <li class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5">
+                        <span class="text-xs font-semibold text-violet-600 dark:text-violet-400">STEP 2</span>
+                        <span class="block mt-1 text-sm font-semibold text-gray-900 dark:text-white">Browse your pod</span>
+                        <span class="block mt-1 text-sm text-gray-500 dark:text-gray-400">See folders and files, preview documents, create folders and delete what you no longer need.</span>
+                    </li>
+                    <li class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5">
+                        <span class="text-xs font-semibold text-violet-600 dark:text-violet-400">STEP 3</span>
+                        <span class="block mt-1 text-sm font-semibold text-gray-900 dark:text-white">Export records</span>
+                        <span class="block mt-1 text-sm text-gray-500 dark:text-gray-400">Each record becomes its own Turtle document, in a folder per kind, that other Solid apps can read.</span>
+                    </li>
+                </ol>
 
-                {{#if this.authStatus.error}}
-                    <div class="bg-red-50 dark:bg-red-900 border border-red-200 dark:border-red-700 rounded-lg p-4 mt-4">
-                        <div class="flex">
-                            <FaIcon @icon="exclamation-triangle" class="text-red-400 mr-3 mt-1" />
-                            <div>
-                                <h3 class="text-sm font-medium text-red-800 dark:text-red-200">Authentication Error</h3>
-                                <p class="text-sm text-red-700 dark:text-red-300 mt-1">{{this.authStatus.error}}</p>
-                            </div>
-                        </div>
+                <div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5 flex flex-wrap items-center gap-5">
+                    <div class="flex-1 min-w-[280px]">
+                        <span class="block text-xs text-gray-500 dark:text-gray-400">You will sign in at</span>
+                        <span class="block mt-0.5 font-mono text-sm text-gray-900 dark:text-white break-all">{{this.status.server}}</span>
+                        <span class="block mt-1 text-xs text-gray-500 dark:text-gray-400">Your pod is on another server? An administrator changes it under Admin, Solid Protocol, Solid
+                            Server.</span>
                     </div>
+                    <Button
+                        @text="Sign in with Solid"
+                        @icon="right-to-bracket"
+                        @type="primary"
+                        @size="lg"
+                        @onClick={{perform this.authenticate}}
+                        @isLoading={{this.authenticate.isRunning}}
+                    />
+                </div>
+
+                {{#if (or this.signInError this.status.error)}}
+                    <InfoBlock @type="warning" @icon="triangle-exclamation" @text={{or this.signInError this.status.error}} />
                 {{/if}}
             </div>
-        {{/if}}
+        </div>
     {{/if}}
     <Spacer @height="200px" />
 </Layout::Section::Body>

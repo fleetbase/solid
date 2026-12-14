@@ -91,6 +91,18 @@ parameters:
 			path: server/src/Client/OpenIDConnectClient.php
 
 		-
+			message: '#^Method Fleetbase\\Solid\\Client\\OpenIDConnectClient\:\:register\(\) has parameter \$options with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: server/src/Client/OpenIDConnectClient.php
+
+		-
+			message: '#^Parameter \#1 \$options of static method Fleetbase\\Solid\\Client\\OpenIDConnectClient\:\:stringOption\(\) expects array\<string, mixed\>, array given\.$#'
+			identifier: argument.type
+			count: 2
+			path: server/src/Client/OpenIDConnectClient.php
+
+		-
 			message: '#^Parameter \#1 \$stored of static method Fleetbase\\Solid\\Auth\\DPoPKeyPair\:\:fromArray\(\) expects array\<string, mixed\>\|null, array\<mixed, mixed\>\|null given\.$#'
 			identifier: argument.type
 			count: 2
@@ -106,24 +118,6 @@ parameters:
 			message: '#^Cannot access offset ''Content\-Type'' on mixed\.$#'
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 2
-			path: server/src/Client/SolidClient.php
-
-		-
-			message: '#^Cannot call method body\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: server/src/Client/SolidClient.php
-
-		-
-			message: '#^Cannot call method environment\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: server/src/Client/SolidClient.php
-
-		-
-			message: '#^Cannot call method headers\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
 			path: server/src/Client/SolidClient.php
 
 		-
@@ -169,15 +163,9 @@ parameters:
 			path: server/src/Client/SolidClient.php
 
 		-
-			message: '#^Function app not found\.$#'
-			identifier: function.notFound
-			count: 2
-			path: server/src/Client/SolidClient.php
-
-		-
 			message: '#^Function config not found\.$#'
 			identifier: function.notFound
-			count: 1
+			count: 4
 			path: server/src/Client/SolidClient.php
 
 		-
@@ -319,141 +307,93 @@ parameters:
 			path: server/src/Client/SolidClient.php
 
 		-
+			message: '#^Property Fleetbase\\Solid\\Client\\SolidClient\:\:\$issuer \(string\|null\) does not accept mixed\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: server/src/Client/SolidClient.php
+
+		-
 			message: '#^Unsafe usage of new static\(\)\.$#'
 			identifier: new.static
 			count: 1
 			path: server/src/Client/SolidClient.php
 
 		-
-			message: '#^Binary operation "\." between non\-falsy\-string and mixed results in an error\.$#'
-			identifier: binaryOp.invalid
+			message: '#^Call to method errors\(\) on an unknown class Illuminate\\Validation\\ValidationException\.$#'
+			identifier: class.notFound
 			count: 1
-			path: server/src/Http/Controllers/DataController.php
-
-		-
-			message: '#^Cannot call method findWritableLocations\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: server/src/Http/Controllers/DataController.php
-
-		-
-			message: '#^Cannot call method isWritable\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 2
 			path: server/src/Http/Controllers/DataController.php
 
 		-
 			message: '#^Cannot call method json\(\) on mixed\.$#'
 			identifier: method.nonObject
-			count: 19
+			count: 6
 			path: server/src/Http/Controllers/DataController.php
 
 		-
-			message: '#^Function app not found\.$#'
-			identifier: function.notFound
-			count: 2
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 3
+			path: server/src/Http/Controllers/DataController.php
+
+		-
+			message: '#^Caught class Illuminate\\Validation\\ValidationException not found\.$#'
+			identifier: class.notFound
+			count: 1
 			path: server/src/Http/Controllers/DataController.php
 
 		-
 			message: '#^Function response not found\.$#'
 			identifier: function.notFound
-			count: 19
+			count: 6
 			path: server/src/Http/Controllers/DataController.php
 
 		-
-			message: '#^Method Fleetbase\\Solid\\Http\\Controllers\\DataController\:\:createFolder\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
+			message: '#^Function session not found\.$#'
+			identifier: function.notFound
+			count: 2
 			path: server/src/Http/Controllers/DataController.php
 
 		-
-			message: '#^Method Fleetbase\\Solid\\Http\\Controllers\\DataController\:\:deleteItem\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
+			message: '#^Method Fleetbase\\Solid\\Http\\Controllers\\DataController\:\:counts\(\) should return Illuminate\\Http\\JsonResponse but returns mixed\.$#'
+			identifier: return.type
+			count: 2
 			path: server/src/Http/Controllers/DataController.php
 
 		-
-			message: '#^Method Fleetbase\\Solid\\Http\\Controllers\\DataController\:\:importResources\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
+			message: '#^Method Fleetbase\\Solid\\Http\\Controllers\\DataController\:\:withPod\(\) should return Illuminate\\Http\\JsonResponse but returns mixed\.$#'
+			identifier: return.type
+			count: 4
 			path: server/src/Http/Controllers/DataController.php
 
 		-
-			message: '#^Method Fleetbase\\Solid\\Http\\Controllers\\DataController\:\:index\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: server/src/Http/Controllers/DataController.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Http\\Controllers\\DataController\:\:showFolder\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: server/src/Http/Controllers/DataController.php
-
-		-
-			message: '#^Negated boolean expression is always false\.$#'
-			identifier: booleanNot.alwaysFalse
-			count: 5
-			path: server/src/Http/Controllers/DataController.php
-
-		-
-			message: '#^Parameter \#1 \$array of function array_values expects array\<mixed\>, mixed given\.$#'
+			message: '#^Parameter \#1 \$value of function collect expects Illuminate\\Contracts\\Support\\Arrayable\<\(int\|string\), mixed\>\|iterable\<\(int\|string\), mixed\>\|null, mixed given\.$#'
 			identifier: argument.type
 			count: 1
 			path: server/src/Http/Controllers/DataController.php
 
 		-
-			message: '#^Parameter \#1 \$string of function trim expects string, mixed given\.$#'
-			identifier: argument.type
+			message: '#^Unable to resolve the template type TKey in call to function collect$#'
+			identifier: argument.templateType
 			count: 1
 			path: server/src/Http/Controllers/DataController.php
 
 		-
-			message: '#^Parameter \#1 \$webId of method Fleetbase\\Solid\\Services\\PodService\:\:getPodUrlFromWebId\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 5
-			path: server/src/Http/Controllers/DataController.php
-
-		-
-			message: '#^Parameter \#3 \$folderName of method Fleetbase\\Solid\\Services\\PodService\:\:createFolder\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: server/src/Http/Controllers/DataController.php
-
-		-
-			message: '#^Parameter \#3 \$resourceTypes of method Fleetbase\\Solid\\Services\\ResourceSyncService\:\:importResources\(\) expects array, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: server/src/Http/Controllers/DataController.php
-
-		-
-			message: '#^Part \$folderName \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Http/Controllers/DataController.php
-
-		-
-			message: '#^Part \$result\[''total_count''\] \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Http/Controllers/DataController.php
-
-		-
-			message: '#^Part \$suggestion \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
 			count: 1
 			path: server/src/Http/Controllers/DataController.php
 
 		-
 			message: '#^Call to an undefined static method Fleetbase\\Solid\\Models\\SolidIdentity\:\:where\(\)\.$#'
 			identifier: staticMethod.notFound
-			count: 1
+			count: 2
 			path: server/src/Http/Controllers/OIDCController.php
 
 		-
 			message: '#^Cannot call method first\(\) on mixed\.$#'
 			identifier: method.nonObject
-			count: 1
+			count: 2
 			path: server/src/Http/Controllers/OIDCController.php
 
 		-
@@ -475,32 +415,32 @@ parameters:
 			path: server/src/Http/Controllers/OIDCController.php
 
 		-
-			message: '#^Access to an undefined property Fleetbase\\Solid\\Models\\SolidIdentity\:\:\$created_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: server/src/Http/Controllers/SolidController.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\Solid\\Models\\SolidIdentity\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: server/src/Http/Controllers/SolidController.php
-
-		-
 			message: '#^Access to an undefined property Fleetbase\\Solid\\Models\\SolidIdentity\:\:\$identifier\.$#'
 			identifier: property.notFound
-			count: 2
+			count: 1
 			path: server/src/Http/Controllers/SolidController.php
 
 		-
-			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
-			identifier: foreach.nonIterable
+			message: '#^Access to an undefined property Fleetbase\\Solid\\Models\\SolidIdentity\:\:\$updated_at\.$#'
+			identifier: property.notFound
 			count: 1
 			path: server/src/Http/Controllers/SolidController.php
 
 		-
 			message: '#^Call to an undefined method Fleetbase\\Http\\Requests\\AdminRequest\:\:inputArray\(\)\.$#'
 			identifier: method.notFound
+			count: 2
+			path: server/src/Http/Controllers/SolidController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Query\\Builder\:\:toBase\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: server/src/Http/Controllers/SolidController.php
+
+		-
+			message: '#^Call to an undefined static method Fleetbase\\Models\\Setting\:\:where\(\)\.$#'
+			identifier: staticMethod.notFound
 			count: 1
 			path: server/src/Http/Controllers/SolidController.php
 
@@ -511,15 +451,15 @@ parameters:
 			path: server/src/Http/Controllers/SolidController.php
 
 		-
-			message: '#^Cannot access property \$id on mixed\.$#'
-			identifier: property.nonObject
+			message: '#^Call to an undefined static method Fleetbase\\Solid\\Models\\SolidIdentity\:\:whereNotNull\(\)\.$#'
+			identifier: staticMethod.notFound
 			count: 1
 			path: server/src/Http/Controllers/SolidController.php
 
 		-
-			message: '#^Cannot call method body\(\) on mixed\.$#'
+			message: '#^Cannot call method count\(\) on mixed\.$#'
 			identifier: method.nonObject
-			count: 2
+			count: 1
 			path: server/src/Http/Controllers/SolidController.php
 
 		-
@@ -529,33 +469,33 @@ parameters:
 			path: server/src/Http/Controllers/SolidController.php
 
 		-
-			message: '#^Cannot call method getRedirectUri\(\) on mixed\.$#'
+			message: '#^Cannot call method json\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 11
+			path: server/src/Http/Controllers/SolidController.php
+
+		-
+			message: '#^Cannot call method update\(\) on mixed\.$#'
 			identifier: method.nonObject
 			count: 1
 			path: server/src/Http/Controllers/SolidController.php
 
 		-
-			message: '#^Cannot call method json\(\) on mixed\.$#'
+			message: '#^Cannot call method value\(\) on mixed\.$#'
 			identifier: method.nonObject
-			count: 17
+			count: 1
 			path: server/src/Http/Controllers/SolidController.php
 
 		-
-			message: '#^Cannot call method status\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: server/src/Http/Controllers/SolidController.php
-
-		-
-			message: '#^Cannot call method successful\(\) on mixed\.$#'
-			identifier: method.nonObject
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
 			count: 2
 			path: server/src/Http/Controllers/SolidController.php
 
 		-
 			message: '#^Function config not found\.$#'
 			identifier: function.notFound
-			count: 3
+			count: 4
 			path: server/src/Http/Controllers/SolidController.php
 
 		-
@@ -567,23 +507,11 @@ parameters:
 		-
 			message: '#^Function response not found\.$#'
 			identifier: function.notFound
-			count: 16
-			path: server/src/Http/Controllers/SolidController.php
-
-		-
-			message: '#^If condition is always true\.$#'
-			identifier: if.alwaysTrue
-			count: 1
+			count: 11
 			path: server/src/Http/Controllers/SolidController.php
 
 		-
 			message: '#^Method Fleetbase\\Solid\\Http\\Controllers\\SolidController\:\:authenticate\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: server/src/Http/Controllers/SolidController.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Http\\Controllers\\SolidController\:\:getAccountIndex\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
 			path: server/src/Http/Controllers/SolidController.php
@@ -595,19 +523,7 @@ parameters:
 			path: server/src/Http/Controllers/SolidController.php
 
 		-
-			message: '#^Method Fleetbase\\Solid\\Http\\Controllers\\SolidController\:\:getPods\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: server/src/Http/Controllers/SolidController.php
-
-		-
 			message: '#^Method Fleetbase\\Solid\\Http\\Controllers\\SolidController\:\:getServerConfig\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: server/src/Http/Controllers/SolidController.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Http\\Controllers\\SolidController\:\:hello\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
 			path: server/src/Http/Controllers/SolidController.php
@@ -615,12 +531,6 @@ parameters:
 		-
 			message: '#^Method Fleetbase\\Solid\\Http\\Controllers\\SolidController\:\:logout\(\) has no return type specified\.$#'
 			identifier: missingType.return
-			count: 1
-			path: server/src/Http/Controllers/SolidController.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Http\\Controllers\\SolidController\:\:parseContainers\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
 			count: 1
 			path: server/src/Http/Controllers/SolidController.php
 
@@ -637,45 +547,27 @@ parameters:
 			path: server/src/Http/Controllers/SolidController.php
 
 		-
-			message: '#^Negated boolean expression is always false\.$#'
-			identifier: booleanNot.alwaysFalse
-			count: 2
-			path: server/src/Http/Controllers/SolidController.php
-
-		-
-			message: '#^Parameter \#1 \$content of method Fleetbase\\Solid\\Http\\Controllers\\SolidController\:\:parseContainers\(\) expects string, mixed given\.$#'
-			identifier: argument.type
+			message: '#^Method Fleetbase\\Solid\\Http\\Controllers\\SolidController\:\:testServerConfig\(\) has no return type specified\.$#'
+			identifier: missingType.return
 			count: 1
 			path: server/src/Http/Controllers/SolidController.php
 
 		-
-			message: '#^Parameter \#1 \$url of method Fleetbase\\Solid\\Http\\Controllers\\SolidController\:\:extractPodName\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: server/src/Http/Controllers/SolidController.php
-
-		-
-			message: '#^Parameter \#1 \.\.\.\$arrays of function array_merge expects array, mixed given\.$#'
+			message: '#^Parameter \#1 \$array of function array_intersect_key expects array, mixed given\.$#'
 			identifier: argument.type
 			count: 2
 			path: server/src/Http/Controllers/SolidController.php
 
 		-
-			message: '#^Parameter \#2 \$uri of method Fleetbase\\Solid\\Models\\SolidIdentity\:\:request\(\) expects string, mixed given\.$#'
+			message: '#^Parameter \#1 \$config of static method Fleetbase\\Solid\\Http\\Controllers\\SolidController\:\:normalizeServerConfig\(\) expects array\<string, mixed\>, array given\.$#'
 			identifier: argument.type
-			count: 1
+			count: 4
 			path: server/src/Http/Controllers/SolidController.php
 
 		-
-			message: '#^Parameter \#2 \.\.\.\$arrays of function array_merge expects array, mixed given\.$#'
-			identifier: argument.type
-			count: 2
-			path: server/src/Http/Controllers/SolidController.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\Solid\\Models\\SolidIdentity\:\:\$identifier\.$#'
+			message: '#^Access to an undefined property Fleetbase\\Solid\\Models\\SolidIdentity\:\:\$uuid\.$#'
 			identifier: property.notFound
-			count: 1
+			count: 2
 			path: server/src/Models/SolidIdentity.php
 
 		-
@@ -739,12 +631,6 @@ parameters:
 			path: server/src/Models/SolidIdentity.php
 
 		-
-			message: '#^Method Fleetbase\\Solid\\Models\\SolidIdentity\:\:getRedirectUri\(\) has parameter \$query with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Models/SolidIdentity.php
-
-		-
 			message: '#^Method Fleetbase\\Solid\\Models\\SolidIdentity\:\:initialize\(\) should return Fleetbase\\Solid\\Models\\SolidIdentity but returns mixed\.$#'
 			identifier: return.type
 			count: 1
@@ -781,6 +667,12 @@ parameters:
 			path: server/src/Models/SolidIdentity.php
 
 		-
+			message: '#^Parameter \#2 \$verifiedIdTokenClaims of method Fleetbase\\Solid\\Models\\SolidIdentity\:\:storeTokenResponse\(\) expects array\<string, mixed\>, array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: server/src/Models/SolidIdentity.php
+
+		-
 			message: '#^Property Fleetbase\\Solid\\Models\\SolidIdentity\:\:\$casts type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -805,411 +697,255 @@ parameters:
 			path: server/src/Providers/SolidServiceProvider.php
 
 		-
-			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
-			identifier: foreach.nonIterable
-			count: 1
-			path: server/src/Services/AclService.php
-
-		-
-			message: '#^Cannot call method body\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: server/src/Services/AclService.php
-
-		-
-			message: '#^Cannot call method header\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 3
-			path: server/src/Services/AclService.php
-
-		-
-			message: '#^Cannot call method status\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 5
-			path: server/src/Services/AclService.php
-
-		-
-			message: '#^Cannot call method successful\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 5
-			path: server/src/Services/AclService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\AclService\:\:findWritableLocations\(\) has parameter \$profile with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/AclService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\AclService\:\:findWritableLocations\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/AclService.php
-
-		-
-			message: '#^Parameter \#1 \$haystack of function str_contains expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 2
-			path: server/src/Services/AclService.php
-
-		-
-			message: '#^Parameter \#1 \$storage of method Fleetbase\\Solid\\Services\\AclService\:\:resolveStorageUrl\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: server/src/Services/AclService.php
-
-		-
-			message: '#^Parameter \#1 \$webId of method Fleetbase\\Solid\\Services\\PodService\:\:getPodUrlFromWebId\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: server/src/Services/AclService.php
-
-		-
-			message: '#^Parameter \#2 \$subject of function preg_match expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 2
-			path: server/src/Services/AclService.php
-
-		-
-			message: '#^Parameter \#2 \$webId of method Fleetbase\\Solid\\Services\\AclService\:\:resolveStorageUrl\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: server/src/Services/AclService.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\Solid\\Models\\SolidIdentity\:\:\$webid\.$#'
-			identifier: property.notFound
-			count: 1
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Binary operation "\." between ''   dc\:created "'' and mixed results in an error\.$#'
+			message: '#^Binary operation "\." between ''Your Solid profile…'' and mixed results in an error\.$#'
 			identifier: binaryOp.invalid
 			count: 1
 			path: server/src/Services/PodService.php
 
 		-
-			message: '#^Cannot access offset ''url'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 2
-			path: server/src/Services/PodService.php
-
-		-
 			message: '#^Cannot call method body\(\) on mixed\.$#'
 			identifier: method.nonObject
-			count: 10
+			count: 3
 			path: server/src/Services/PodService.php
 
 		-
-			message: '#^Cannot call method ensureFolderPermissions\(\) on mixed\.$#'
+			message: '#^Cannot call method get\(\) on mixed\.$#'
 			identifier: method.nonObject
-			count: 1
+			count: 3
+			path: server/src/Services/PodService.php
+
+		-
+			message: '#^Cannot call method getUri\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 3
 			path: server/src/Services/PodService.php
 
 		-
 			message: '#^Cannot call method header\(\) on mixed\.$#'
 			identifier: method.nonObject
-			count: 4
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Cannot call method headers\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
+			count: 3
 			path: server/src/Services/PodService.php
 
 		-
 			message: '#^Cannot call method status\(\) on mixed\.$#'
 			identifier: method.nonObject
-			count: 11
+			count: 3
 			path: server/src/Services/PodService.php
 
 		-
 			message: '#^Cannot call method successful\(\) on mixed\.$#'
 			identifier: method.nonObject
-			count: 11
+			count: 3
 			path: server/src/Services/PodService.php
 
 		-
-			message: '#^Cannot call method toISOString\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 5
+			message: '#^Cannot cast mixed to string\.$#'
+			identifier: cast.string
+			count: 6
 			path: server/src/Services/PodService.php
 
 		-
-			message: '#^Function app not found\.$#'
-			identifier: function.notFound
-			count: 1
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Function now not found\.$#'
-			identifier: function.notFound
-			count: 5
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\PodService\:\:createPod\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\PodService\:\:createPodInStorage\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\PodService\:\:deletePod\(\) should return bool but returns mixed\.$#'
+			message: '#^Method Fleetbase\\Solid\\Services\\PodService\:\:getProfileData\(\) should return array\{webid\: string, name\: string\|null, email\: string\|null, storage_locations\: list\<string\>, oidc_issuer\: string\|null, pod_url\: string\} but returns array\<string, mixed\>\.$#'
 			identifier: return.type
 			count: 1
 			path: server/src/Services/PodService.php
 
 		-
-			message: '#^Method Fleetbase\\Solid\\Services\\PodService\:\:extractResourceMetadata\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
+			message: '#^Method Fleetbase\\Solid\\Services\\PodService\:\:getProfileData\(\) should return array\{webid\: string, name\: string\|null, email\: string\|null, storage_locations\: list\<string\>, oidc_issuer\: string\|null, pod_url\: string\} but returns array\{webid\: non\-falsy\-string, name\: string\|null, email\: string\|null, storage_locations\: list, oidc_issuer\: string, pod_url\: mixed\}\.$#'
+			identifier: return.type
 			count: 1
 			path: server/src/Services/PodService.php
 
 		-
-			message: '#^Method Fleetbase\\Solid\\Services\\PodService\:\:getContainers\(\) has parameter \$storageLocations with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\PodService\:\:getContainers\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\PodService\:\:getPodContents\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\PodService\:\:getProfileData\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\PodService\:\:getUserPods\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\PodService\:\:parseContainerContents\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\PodService\:\:parseContainerUrls\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\PodService\:\:parsePodData\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\PodService\:\:parseProfile\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Offset ''path'' might not exist on array\{scheme\: string, host\: string, port\?\: int\<0, 65535\>, user\?\: string, pass\?\: string, path\?\: string, query\?\: string, fragment\?\: string\}\.$#'
-			identifier: offsetAccess.notFound
-			count: 1
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Parameter \#1 \$content of method Fleetbase\\Solid\\Services\\PodService\:\:parseContainerContents\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Parameter \#1 \$content of method Fleetbase\\Solid\\Services\\PodService\:\:parseContainerUrls\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Parameter \#1 \$profileData of method Fleetbase\\Solid\\Services\\PodService\:\:parseProfile\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Parameter \#1 \$url of method Fleetbase\\Solid\\Services\\PodService\:\:extractPodName\(\) expects string, mixed given\.$#'
+			message: '#^Parameter \#1 \$body of method Fleetbase\\Solid\\Services\\PodService\:\:parseTurtle\(\) expects string, mixed given\.$#'
 			identifier: argument.type
 			count: 2
 			path: server/src/Services/PodService.php
 
 		-
-			message: '#^Parameter \#1 \$webId of method Fleetbase\\Solid\\Services\\PodService\:\:getStorageUrlFromWebId\(\) expects string, mixed given\.$#'
+			message: '#^Parameter \#1 \$datetime of function strtotime expects string, mixed given\.$#'
 			identifier: argument.type
-			count: 2
+			count: 1
 			path: server/src/Services/PodService.php
 
 		-
-			message: '#^Parameter \#2 \$content of method Fleetbase\\Solid\\Services\\PodService\:\:parsePodData\(\) expects string, mixed given\.$#'
+			message: '#^Parameter \#1 \$haystack of function str_ends_with expects string, mixed given\.$#'
 			identifier: argument.type
 			count: 1
+			path: server/src/Services/PodService.php
+
+		-
+			message: '#^Parameter \#1 \$resource of method Fleetbase\\Solid\\Services\\PodService\:\:mediaType\(\) expects EasyRdf\\Resource, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: server/src/Services/PodService.php
+
+		-
+			message: '#^Parameter \#1 \$response of method Fleetbase\\Solid\\Services\\PodService\:\:assertSuccessful\(\) expects Illuminate\\Http\\Client\\Response, mixed given\.$#'
+			identifier: argument.type
+			count: 7
+			path: server/src/Services/PodService.php
+
+		-
+			message: '#^Parameter \#1 \$string of function rtrim expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: server/src/Services/PodService.php
+
+		-
+			message: '#^Parameter \#1 \$string of function strlen expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 3
 			path: server/src/Services/PodService.php
 
 		-
 			message: '#^Parameter \#2 \$subject of function preg_match expects string, mixed given\.$#'
 			identifier: argument.type
-			count: 1
+			count: 2
 			path: server/src/Services/PodService.php
 
 		-
-			message: '#^Parameter \#2 \$uri of method Fleetbase\\Solid\\Models\\SolidIdentity\:\:request\(\) expects string, mixed given\.$#'
+			message: '#^Parameter \#2 \$url of method Fleetbase\\Solid\\Services\\PodService\:\:relativePath\(\) expects string, mixed given\.$#'
 			identifier: argument.type
-			count: 3
-			path: server/src/Services/PodService.php
-
-		-
-			message: '#^Undefined variable\: \$folderUrl$#'
-			identifier: variable.undefined
 			count: 1
 			path: server/src/Services/PodService.php
 
 		-
-			message: '#^Access to an undefined property Fleetbase\\Solid\\Models\\SolidIdentity\:\:\$webid\.$#'
+			message: '#^Parameter \#3 \$url of method Fleetbase\\Solid\\Services\\PodService\:\:delete\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: server/src/Services/PodService.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type EasyRdf\\Resource\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: server/src/Services/PodService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$created_at\.$#'
 			identifier: property.notFound
 			count: 1
 			path: server/src/Services/ResourceSyncService.php
 
 		-
-			message: '#^Binary operation "\+\=" between \(float\|int\) and mixed results in an error\.$#'
-			identifier: assignOp.invalid
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$display_name\.$#'
+			identifier: property.notFound
 			count: 1
 			path: server/src/Services/ResourceSyncService.php
 
 		-
-			message: '#^Binary operation "\." between non\-falsy\-string and mixed results in an error\.$#'
-			identifier: binaryOp.invalid
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$drivers_license_number\.$#'
+			identifier: property.notFound
+			count: 1
+			path: server/src/Services/ResourceSyncService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$email\.$#'
+			identifier: property.notFound
 			count: 2
 			path: server/src/Services/ResourceSyncService.php
 
 		-
-			message: '#^Cannot access property \$company_uuid on mixed\.$#'
-			identifier: property.nonObject
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$make\.$#'
+			identifier: property.notFound
 			count: 1
 			path: server/src/Services/ResourceSyncService.php
 
 		-
-			message: '#^Cannot access property \$created_at on mixed\.$#'
-			identifier: property.nonObject
-			count: 4
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Cannot access property \$drivers_license_number on mixed\.$#'
-			identifier: property.nonObject
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$model\.$#'
+			identifier: property.notFound
 			count: 1
 			path: server/src/Services/ResourceSyncService.php
 
 		-
-			message: '#^Cannot access property \$email on mixed\.$#'
-			identifier: property.nonObject
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
 			count: 2
 			path: server/src/Services/ResourceSyncService.php
 
 		-
-			message: '#^Cannot access property \$make on mixed\.$#'
-			identifier: property.nonObject
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$phone\.$#'
+			identifier: property.notFound
+			count: 2
+			path: server/src/Services/ResourceSyncService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$plate_number\.$#'
+			identifier: property.notFound
 			count: 1
 			path: server/src/Services/ResourceSyncService.php
 
 		-
-			message: '#^Cannot access property \$model on mixed\.$#'
-			identifier: property.nonObject
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$public_id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: server/src/Services/ResourceSyncService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$scheduled_at\.$#'
+			identifier: property.notFound
 			count: 1
 			path: server/src/Services/ResourceSyncService.php
 
 		-
-			message: '#^Cannot access property \$name on mixed\.$#'
-			identifier: property.nonObject
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
 			count: 3
 			path: server/src/Services/ResourceSyncService.php
 
 		-
-			message: '#^Cannot access property \$phone on mixed\.$#'
-			identifier: property.nonObject
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$tracking\.$#'
+			identifier: property.notFound
+			count: 1
+			path: server/src/Services/ResourceSyncService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$type\.$#'
+			identifier: property.notFound
 			count: 2
 			path: server/src/Services/ResourceSyncService.php
 
 		-
-			message: '#^Cannot access property \$plate_number on mixed\.$#'
-			identifier: property.nonObject
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$updated_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: server/src/Services/ResourceSyncService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$vin\.$#'
+			identifier: property.notFound
+			count: 1
+			path: server/src/Services/ResourceSyncService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$year\.$#'
+			identifier: property.notFound
+			count: 1
+			path: server/src/Services/ResourceSyncService.php
+
+		-
+			message: '#^Argument of an invalid type mixed supplied for foreach, only iterables are supported\.$#'
+			identifier: foreach.nonIterable
+			count: 1
+			path: server/src/Services/ResourceSyncService.php
+
+		-
+			message: '#^Binary operation "\-" between mixed and 1000 results in an error\.$#'
+			identifier: binaryOp.invalid
+			count: 1
+			path: server/src/Services/ResourceSyncService.php
+
+		-
+			message: '#^Call to an undefined method object\:\:count\(\)\.$#'
+			identifier: method.notFound
 			count: 1
 			path: server/src/Services/ResourceSyncService.php
 
 		-
 			message: '#^Cannot access property \$public_id on mixed\.$#'
 			identifier: property.nonObject
-			count: 5
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Cannot access property \$scheduled_at on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Cannot access property \$status on mixed\.$#'
-			identifier: property.nonObject
-			count: 3
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Cannot access property \$type on mixed\.$#'
-			identifier: property.nonObject
 			count: 2
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Cannot access property \$updated_at on mixed\.$#'
-			identifier: property.nonObject
-			count: 4
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Cannot access property \$vin on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Cannot access property \$year on mixed\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Cannot call method all\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Cannot call method body\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
 			path: server/src/Services/ResourceSyncService.php
 
 		-
@@ -1219,19 +955,7 @@ parameters:
 			path: server/src/Services/ResourceSyncService.php
 
 		-
-			message: '#^Cannot call method ensureFolderPermissions\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Cannot call method get\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Cannot call method getBindings\(\) on mixed\.$#'
+			message: '#^Cannot call method cursor\(\) on mixed\.$#'
 			identifier: method.nonObject
 			count: 1
 			path: server/src/Services/ResourceSyncService.php
@@ -1243,31 +967,7 @@ parameters:
 			path: server/src/Services/ResourceSyncService.php
 
 		-
-			message: '#^Cannot call method status\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Cannot call method successful\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Cannot call method toIso8601String\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 9
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Cannot call method toSql\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Cannot call method user\(\) on mixed\.$#'
+			message: '#^Cannot call method orderBy\(\) on mixed\.$#'
 			identifier: method.nonObject
 			count: 1
 			path: server/src/Services/ResourceSyncService.php
@@ -1275,485 +975,41 @@ parameters:
 		-
 			message: '#^Cannot cast mixed to string\.$#'
 			identifier: cast.string
+			count: 4
+			path: server/src/Services/ResourceSyncService.php
+
+		-
+			message: '#^Cannot clone non\-object variable \$query of type mixed\.$#'
+			identifier: clone.nonObject
 			count: 1
 			path: server/src/Services/ResourceSyncService.php
 
 		-
-			message: '#^Function app not found\.$#'
-			identifier: function.notFound
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Function auth not found\.$#'
-			identifier: function.notFound
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Function session not found\.$#'
-			identifier: function.notFound
-			count: 2
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\ResourceSyncService\:\:convertToRDF\(\) has parameter \$resource with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\ResourceSyncService\:\:formatRDFValue\(\) has parameter \$value with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\ResourceSyncService\:\:getFleetopsResources\(\) should return Illuminate\\Support\\Collection but returns mixed\.$#'
+			message: '#^Method Fleetbase\\Solid\\Services\\ResourceSyncService\:\:counts\(\) should return array\<string, int\> but returns array\<string, mixed\>\.$#'
 			identifier: return.type
 			count: 1
 			path: server/src/Services/ResourceSyncService.php
 
 		-
-			message: '#^Method Fleetbase\\Solid\\Services\\ResourceSyncService\:\:getResourceProperties\(\) has parameter \$resource with no type specified\.$#'
-			identifier: missingType.parameter
+			message: '#^Method Fleetbase\\Solid\\Services\\ResourceSyncService\:\:toTurtle\(\) should return string but returns mixed\.$#'
+			identifier: return.type
 			count: 1
 			path: server/src/Services/ResourceSyncService.php
 
 		-
-			message: '#^Method Fleetbase\\Solid\\Services\\ResourceSyncService\:\:getResourceProperties\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\ResourceSyncService\:\:importResourceType\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\ResourceSyncService\:\:importResources\(\) has parameter \$resourceTypes with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\ResourceSyncService\:\:importResources\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Parameter \#3 \$resourceType of method Fleetbase\\Solid\\Services\\ResourceSyncService\:\:importResourceType\(\) expects string, mixed given\.$#'
+			message: '#^Parameter \#2 \$record of method Fleetbase\\Solid\\Services\\ResourceSyncService\:\:toTurtle\(\) expects Illuminate\\Database\\Eloquent\\Model, mixed given\.$#'
 			identifier: argument.type
 			count: 1
 			path: server/src/Services/ResourceSyncService.php
 
 		-
-			message: '#^Part \$resource\-\>public_id \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Part \$response\-\>body\(\) \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Possibly invalid array key type mixed\.$#'
-			identifier: offsetAccess.invalidOffset
-			count: 2
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Variable \$resources in empty\(\) always exists and is not falsy\.$#'
-			identifier: empty.variable
-			count: 1
-			path: server/src/Services/ResourceSyncService.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\FleetOps\\Models\\Vehicle\:\:\$created_at\.$#'
-			identifier: property.notFound
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\FleetOps\\Models\\Vehicle\:\:\$driver\.$#'
-			identifier: property.notFound
-			count: 2
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\FleetOps\\Models\\Vehicle\:\:\$location\.$#'
-			identifier: property.notFound
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\FleetOps\\Models\\Vehicle\:\:\$make\.$#'
-			identifier: property.notFound
-			count: 3
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\FleetOps\\Models\\Vehicle\:\:\$model\.$#'
-			identifier: property.notFound
-			count: 3
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\FleetOps\\Models\\Vehicle\:\:\$online\.$#'
-			identifier: property.notFound
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\FleetOps\\Models\\Vehicle\:\:\$plate_number\.$#'
-			identifier: property.notFound
-			count: 4
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\FleetOps\\Models\\Vehicle\:\:\$status\.$#'
-			identifier: property.notFound
-			count: 2
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\FleetOps\\Models\\Vehicle\:\:\$trim\.$#'
-			identifier: property.notFound
-			count: 2
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\FleetOps\\Models\\Vehicle\:\:\$type\.$#'
-			identifier: property.notFound
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\FleetOps\\Models\\Vehicle\:\:\$updated_at\.$#'
-			identifier: property.notFound
-			count: 2
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\FleetOps\\Models\\Vehicle\:\:\$uuid\.$#'
-			identifier: property.notFound
-			count: 6
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\FleetOps\\Models\\Vehicle\:\:\$vendor\.$#'
-			identifier: property.notFound
-			count: 2
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\FleetOps\\Models\\Vehicle\:\:\$vin\.$#'
-			identifier: property.notFound
-			count: 3
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Access to an undefined property Fleetbase\\FleetOps\\Models\\Vehicle\:\:\$year\.$#'
-			identifier: property.notFound
-			count: 3
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Binary operation "\." between ''    fleet\:syncedAt "'' and mixed results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Binary operation "\." between ''Failed to store…'' and mixed results in an error\.$#'
-			identifier: binaryOp.invalid
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Cannot access offset ''coordinates'' on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Cannot access offset 0 on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Cannot access offset 1 on mixed\.$#'
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Cannot access property \$name on mixed\.$#'
-			identifier: property.nonObject
-			count: 4
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Cannot access property \$uuid on mixed\.$#'
-			identifier: property.nonObject
-			count: 2
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Cannot call method body\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Cannot call method diffForHumans\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Cannot call method status\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Cannot call method successful\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Cannot call method toISOString\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 3
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Dead catch \- Throwable is never thrown in the try block\.$#'
-			identifier: catch.neverThrown
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Function now not found\.$#'
+			message: '#^Function config not found\.$#'
 			identifier: function.notFound
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Function session not found\.$#'
-			identifier: function.notFound
-			count: 2
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\VehicleSyncService\:\:getAvailableVehicles\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\VehicleSyncService\:\:getSyncStatus\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\VehicleSyncService\:\:syncVehiclesToPod\(\) has parameter \$vehicleIds with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Services\\VehicleSyncService\:\:syncVehiclesToPod\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Fleetbase\\FleetOps\\Models\\Vehicle\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Parameter \#1 \$title of static method Illuminate\\Support\\Str\:\:slug\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Parameter \#2 \$array of function implode expects array\<string\>, array\<int, mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Parameter \#3 \$vehicle of method Fleetbase\\Solid\\Services\\VehicleSyncService\:\:syncSingleVehicle\(\) expects Fleetbase\\FleetOps\\Models\\Vehicle, stdClass given\.$#'
-			identifier: argument.type
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Part \$coords\[0\] \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Part \$coords\[1\] \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Part \$vehicle\-\>created_at\-\>toISOString\(\) \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Part \$vehicle\-\>driver\-\>name \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Part \$vehicle\-\>driver\-\>uuid \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Part \$vehicle\-\>make \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Part \$vehicle\-\>model \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Part \$vehicle\-\>plate_number \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 2
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Part \$vehicle\-\>status \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Part \$vehicle\-\>trim \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Part \$vehicle\-\>type \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Part \$vehicle\-\>updated_at\-\>toISOString\(\) \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Part \$vehicle\-\>uuid \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 3
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Part \$vehicle\-\>vendor\-\>name \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Part \$vehicle\-\>vendor\-\>uuid \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Part \$vehicle\-\>vin \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Part \$vehicle\-\>year \(mixed\) of encapsed string cannot be cast to string\.$#'
-			identifier: encapsedStringPart.nonString
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,Fleetbase\\FleetOps\\Models\\Vehicle\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: method.unresolvableReturnType
-			count: 1
-			path: server/src/Services/VehicleSyncService.php
-
-		-
-			message: '#^Deprecated in PHP 8\.0\: Required parameter \$key follows optional parameter \$data\.$#'
-			identifier: parameter.requiredAfterOptional
-			count: 1
-			path: server/src/Support/Utils.php
-
-		-
-			message: '#^Deprecated in PHP 8\.0\: Required parameter \$value follows optional parameter \$data\.$#'
-			identifier: parameter.requiredAfterOptional
-			count: 1
-			path: server/src/Support/Utils.php
-
-		-
-			message: '#^Method Fleetbase\\Solid\\Support\\Utils\:\:searchPods\(\) has parameter \$data with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: server/src/Support/Utils.php
-
-		-
-			message: '#^Parameter \#1 \$data of static method Fleetbase\\Solid\\Support\\Utils\:\:searchPods\(\) expects array, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: server/src/Support/Utils.php
-
-		-
-			message: '#^Parameter \#1 \$string of function strtolower expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: server/src/Support/Utils.php
-
-		-
-			message: '#^Parameter \#1 \$string1 of function strcasecmp expects string, mixed given\.$#'
-			identifier: argument.type
 			count: 1
 			path: server/src/Support/Utils.php
 
 		-
 			message: '#^Cannot call method any\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: server/src/routes.php
-
-		-
-			message: '#^Cannot call method delete\(\) on mixed\.$#'
 			identifier: method.nonObject
 			count: 1
 			path: server/src/routes.php
@@ -1773,7 +1029,7 @@ parameters:
 		-
 			message: '#^Cannot call method post\(\) on mixed\.$#'
 			identifier: method.nonObject
-			count: 4
+			count: 6
 			path: server/src/routes.php
 
 		-

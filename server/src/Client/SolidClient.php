@@ -11,9 +11,10 @@ use Illuminate\Support\Str;
 
 class SolidClient
 {
-    private string $host = 'localhost';
-    private int $port    = 3000;
-    private bool $secure = true;
+    private string $host    = 'localhost';
+    private int $port       = 3000;
+    private bool $secure    = true;
+    private ?string $issuer = null;
 
     /**
      * Nullable because a client can legitimately be built without one — discovery
@@ -45,6 +46,7 @@ class SolidClient
         $this->host     = (string) (data_get($options, 'host') ?? $server['host']);
         $this->port     = (int) (data_get($options, 'port') ?? $server['port']);
         $this->secure   = (bool) (data_get($options, 'secure') ?? $server['secure']);
+        $this->issuer   = data_get($options, 'issuer') ?? $server['issuer'];
 
         $this->oidc     = OpenIDConnectClient::create(['solid' => $this, ...$options]);
     }
@@ -63,7 +65,7 @@ class SolidClient
      * argument is `config()`'s *default* — and since the key is always defined, a
      * caller-supplied host was silently discarded.
      *
-     * @return array{host: string, port: int, secure: bool}
+     * @return array{host: string, port: int, secure: bool, issuer: ?string}
      */
     public static function resolveServerConfig(): array
     {
@@ -80,10 +82,17 @@ class SolidClient
 
         $server = array_merge($defaults, array_filter($saved, static fn ($value): bool => $value !== null && $value !== ''));
 
+        // The OIDC issuer belongs to the server it was saved with. Once an administrator saves a
+        // host in the console, SOLID_OIDC_ISSUER (which describes the env-configured server) no
+        // longer applies: discovery would otherwise go to one server and data requests to another.
+        $savedHost = is_string($saved['host'] ?? null) && $saved['host'] !== '';
+        $issuer    = $savedHost ? ($saved['issuer'] ?? null) : config('solid.oidc.issuer');
+
         return [
             'host'   => (string) ($server['host'] ?? 'localhost'),
             'port'   => (int) ($server['port'] ?? 3000),
             'secure' => (bool) ($server['secure'] ?? false),
+            'issuer' => is_string($issuer) && trim($issuer) !== '' ? trim($issuer) : null,
         ];
     }
 
@@ -107,6 +116,14 @@ class SolidClient
     public function getServerUrl(): string
     {
         return self::buildServerUrl($this->host, $this->port, $this->secure);
+    }
+
+    /**
+     * Where OIDC discovery happens when it is not the server URL itself, or null.
+     */
+    public function getIssuer(): ?string
+    {
+        return $this->issuer;
     }
 
     /**
@@ -196,8 +213,8 @@ class SolidClient
     {
         $url = $this->createRequestUrl($uri);
 
-        // For development: disable SSL verification when using HTTPS
-        if ($this->secure && app()->environment('local', 'development')) {
+        // Same switch as the OIDC handshake (solid.oidc.verify_tls), not the app environment.
+        if (!filter_var(config('solid.oidc.verify_tls', true), FILTER_VALIDATE_BOOLEAN)) {
             $options['verify'] = false;
         }
 
@@ -227,8 +244,8 @@ class SolidClient
             $options['headers']['DPoP']          = $this->oidc->createDPoP($method, $url, $accessToken);
         }
 
-        // For development: disable SSL verification when using HTTPS
-        if ($this->secure && app()->environment('local', 'development')) {
+        // Same switch as the OIDC handshake (solid.oidc.verify_tls), not the app environment.
+        if (!filter_var(config('solid.oidc.verify_tls', true), FILTER_VALIDATE_BOOLEAN)) {
             $options['verify'] = false;
         }
 
@@ -240,45 +257,12 @@ class SolidClient
             'headers' => array_keys(is_array($options['headers'] ?? null) ? $options['headers'] : []),
         ]);
 
-        // Handle different data types
-        if (is_string($data)) {
-            // For string data, send as raw body
-            $contentType = $options['headers']['Content-Type'] ?? 'text/plain';
+        // Bodies are not logged: exported records carry names, emails and phone numbers.
+        $response = is_string($data)
+            ? Http::withOptions($options)->withBody($data, $options['headers']['Content-Type'] ?? 'text/plain')->send($method, $url)
+            : Http::withOptions($options)->{$method}($url, $data);
 
-            Log::info('[SENDING STRING BODY]', [
-                'method'       => $method,
-                'url'          => $url,
-                'content_type' => $contentType,
-                'body_length'  => strlen($data),
-                'body_preview' => substr($data, 0, 200),
-            ]);
-
-            $response = Http::withOptions($options)->withBody($data, $contentType)->send($method, $url);
-
-            // Debug: Log response details
-            Log::debug('[SOLID RESPONSE]', [
-                'status'  => $response->status(),
-                'headers' => $response->headers(),
-                'body'    => $response->body(),
-            ]);
-
-            return $response;
-        }
-        // For array data, use the original method
-        Log::info('[SENDING ARRAY DATA]', [
-            'method' => $method,
-            'url'    => $url,
-            'data'   => $data,
-        ]);
-
-        $response = Http::withOptions($options)->{$method}($url, $data);
-
-        // Debug: Log response details
-        Log::debug('[SOLID RESPONSE]', [
-            'status'  => $response->status(),
-            'headers' => $response->headers(),
-            'body'    => $response->body(),
-        ]);
+        Log::debug('[Solid] Response.', ['method' => $method, 'url' => $url, 'status' => $response->status()]);
 
         return $response;
     }
