@@ -6,6 +6,8 @@ use Fleetbase\Expansions\Request as RequestExpansion;
 use Fleetbase\Http\Requests\AdminRequest;
 use Fleetbase\Models\Setting;
 use Fleetbase\Solid\Http\Controllers\SolidController;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository as CacheRepository;
 use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Routing\ResponseFactory;
@@ -86,6 +88,9 @@ class SolidControllerServerConfigTest extends TestCase
             $table->text('token_response')->nullable();
             $table->timestamp('deleted_at')->nullable();
         });
+
+        // core-api advances a settings cache version on every settings write.
+        $container->instance('cache', new CacheRepository(new ArrayStore()));
 
         Request::macro('inputArray', (new RequestExpansion())->inputArray());
     }

@@ -1,4 +1,5 @@
 import { MenuItem, ExtensionComponent } from '@fleetbase/ember-core/contracts';
+import { getOwner } from '@ember/application';
 
 /*
  * The console's extensions generator copies this file into the host app, where the engine is not
@@ -12,6 +13,16 @@ export default {
             iconComponentOptions: { width: 19, height: 19 },
         };
 
+        // The dock's three Solid pages share one route; the sheet open in it (?account, ?export) says which is current.
+        const solidPage = () => {
+            const router = getOwner(universe)?.lookup('service:router');
+            if (!String(router?.currentRouteName ?? '').startsWith('console.solid-protocol')) {
+                return null;
+            }
+            const query = router.currentRoute?.queryParams ?? {};
+            return query.account ? 'account' : query.export ? 'export' : 'pod';
+        };
+
         // Header navigation
         menuService.registerHeaderMenuItem('Solid', 'console.solid-protocol', {
             ...brandIcon,
@@ -20,34 +31,49 @@ export default {
             description: 'Connect a Solid WebID, browse your pod and export Fleet-Ops records to it as linked data.',
             shortcuts: [
                 {
-                    title: 'Solid Overview',
-                    description: 'Sign in with your WebID, and see your pod, its server and what Fleetbase may do in it.',
-                    icon: 'id-card',
+                    title: 'Pod',
+                    activeWhen: () => solidPage() === 'pod',
+                    description: 'Browse and preview your Solid pod, create folders and delete files. Signed out, sign in with your WebID here.',
+                    icon: 'folder-tree',
                     route: 'console.solid-protocol.home',
+                    // Each page closes the others' sheets, so the one picked is the one open.
+                    queryParams: { account: null, export: null, file: null },
                 },
                 {
-                    title: 'Pod Data',
-                    description: 'Browse and preview your Solid pod, create and delete folders and files, and export Fleet-Ops records into it.',
-                    icon: 'folder-tree',
-                    route: 'console.solid-protocol.data',
+                    title: 'Solid account',
+                    activeWhen: () => solidPage() === 'account',
+                    description: 'Your WebID, pod and Solid server, what Fleetbase may do in your pod, and signing out.',
+                    icon: 'id-card',
+                    route: 'console.solid-protocol.home',
+                    queryParams: { account: true, export: null, file: null },
+                },
+                {
+                    title: 'Export records',
+                    activeWhen: () => solidPage() === 'export',
+                    description: 'Write vehicles, drivers, contacts and orders to your pod as linked data.',
+                    icon: 'file-export',
+                    route: 'console.solid-protocol.home',
+                    queryParams: { export: true, account: null, file: null },
                 },
             ],
         });
 
-        // Admin: the Solid server everyone signs in to
+        // System admin (EX2): the Solid server everyone signs in to, at /admin/solid?view=server.
         menuService.registerAdminMenuPanel(
-            'Solid Protocol',
+            'Solid',
             [
                 new MenuItem({
-                    title: 'Solid Server Config',
+                    title: 'Solid server',
+                    slug: 'server',
+                    kind: 'settings',
+                    priority: 10,
                     icon: 'server',
-                    description: 'The Solid server users sign in to and keep their pods on, with a connection test before you save.',
+                    description: 'The Solid server users sign in to and keep their pods on',
+                    keywords: ['solid', 'pod', 'webid', 'oidc', 'issuer', 'identity provider', 'linked data', 'connection test'],
                     component: new ExtensionComponent('@fleetbase/solid-engine', 'admin/solid-server-config'),
                 }),
             ],
-            {
-                slug: 'solid-server',
-            }
+            { slug: 'solid', icon: 'cubes', priority: 40 }
         );
     },
 };

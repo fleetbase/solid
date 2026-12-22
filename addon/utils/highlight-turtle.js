@@ -29,12 +29,12 @@ export default function highlightTurtle(source = '') {
     return tokens;
 }
 
-/** Tailwind classes per token kind, for dark and light themes. */
+/** The class each token kind is drawn with (solid-engine.css colours them from the console's tokens, light and dark). */
 export const TOKEN_CLASSES = {
-    comment: 'text-gray-500',
-    iri: 'text-green-700 dark:text-green-300',
-    string: 'text-amber-700 dark:text-amber-300',
-    keyword: 'text-gray-500 dark:text-gray-400',
-    prefixed: 'text-violet-700 dark:text-violet-300',
+    comment: 'solid-ttl-comment',
+    iri: 'solid-ttl-iri',
+    string: 'solid-ttl-string',
+    keyword: 'solid-ttl-keyword',
+    prefixed: 'solid-ttl-prefixed',
     plain: '',
 };

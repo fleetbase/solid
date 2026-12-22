@@ -1,0 +1,17 @@
+{{! The folder on screen: Pod / audit test / drivers. Every part but the last opens its folder. }}
+<nav class="solid-pod-path" aria-label="Folder path" data-test-solid-path>
+    <FaIcon @icon="server" class="solid-pod-path-icon" />
+    {{#if @crumbs.length}}
+        <button type="button" class="solid-pod-path-link" {{on "click" (fn @onGoTo "")}}>Pod</button>
+    {{else}}
+        <span class="solid-pod-path-current" aria-current="page">Pod</span>
+    {{/if}}
+    {{#each @crumbs as |crumb|}}
+        <span class="solid-pod-path-sep" aria-hidden="true">/</span>
+        {{#if crumb.isLast}}
+            <span class="solid-pod-path-current" aria-current="page" title={{crumb.name}}>{{crumb.name}}</span>
+        {{else}}
+            <button type="button" class="solid-pod-path-link" title={{crumb.name}} {{on "click" (fn @onGoTo crumb.path)}}>{{crumb.name}}</button>
+        {{/if}}
+    {{/each}}
+</nav>
