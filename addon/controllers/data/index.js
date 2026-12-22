@@ -2,6 +2,8 @@ import Controller from '@ember/controller';
 import { action } from '@ember/object';
 import { inject as service } from '@ember/service';
 import { tracked } from '@glimmer/tracking';
+import { task } from 'ember-concurrency';
+import { shellState } from '@fleetbase/ember-ui/services/shell';
 import { kindLabel, formatBytes, formatModified, displayPath } from '../../utils/pod-item';
 
 const NAMESPACE = { namespace: 'solid/int/v1' };
@@ -23,6 +25,8 @@ const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
  */
 export class ExportState {
     @tracked counts = null;
+    /** The kinds this user may export (`solid export pod` and the Fleet-Ops list permission for each); null until counted. */
+    @tracked allowed = null;
     @tracked countError = null;
     @tracked selected = [];
     @tracked result = null;
@@ -38,13 +42,20 @@ export class ExportState {
     get kinds() {
         return EXPORT_TYPES.map((type) => {
             const count = this.counts?.[type.key];
+            const denied = Array.isArray(this.allowed) && !this.allowed.includes(type.key);
             const empty = count === 0;
             return {
                 ...type,
                 count,
                 empty,
-                countLabel: count === undefined ? '' : empty ? 'None yet' : `${count} in this organization`,
-                description: empty ? `Add ${type.label.toLowerCase()} in Fleet-Ops to export them.` : type.description,
+                denied,
+                disabled: denied || empty,
+                countLabel: denied || count === undefined ? '' : empty ? 'None yet' : `${count} in this organization`,
+                description: denied
+                    ? `You can’t list ${type.label.toLowerCase()} in Fleet-Ops, so you can’t export them.`
+                    : empty
+                      ? `Add ${type.label.toLowerCase()} in Fleet-Ops to export them.`
+                      : type.description,
                 checked: this.selected.includes(type.key),
             };
         });
@@ -57,6 +68,23 @@ export class ExportState {
     /** The folders the export will write, one line per chosen kind. */
     get layout() {
         return this.kinds.filter((kind) => kind.checked).map((kind) => ({ folder: `${kind.key}/`, documents: kind.count === undefined ? '' : plural(kind.count, 'document', 'documents') }));
+    }
+
+    /** Whether this user may export nothing at all. */
+    get nothingAllowed() {
+        return Array.isArray(this.allowed) && this.allowed.length === 0;
+    }
+
+    get isCounting() {
+        return this.counts === null;
+    }
+
+    get canExport() {
+        return !this.isCounting && this.total > 0;
+    }
+
+    toggle(key) {
+        this.selected = this.selected.includes(key) ? this.selected.filter((selected) => selected !== key) : [...this.selected, key];
     }
 
     get acceptText() {
@@ -113,6 +141,19 @@ export default class DataIndexController extends Controller {
     @tracked export = null;
     @tracked table;
     @tracked filter = '';
+    /** The export sheet's state while it is open. */
+    @tracked exportState = null;
+
+    /** Delete, on the selection bar while rows are checked (canvas). */
+    bulkActions = [{ label: 'Delete', icon: 'trash', inline: true, fn: () => this.deleteSelected() }];
+
+    get isCanvas() {
+        return shellState.isCanvas;
+    }
+
+    get hasError() {
+        return Boolean(this.model?.error);
+    }
     queryParams = ['path', 'file', 'export'];
 
     columns = [
@@ -196,6 +237,10 @@ export default class DataIndexController extends Controller {
         this.filter = event.target.value;
     }
 
+    @action clearFilter() {
+        this.filter = '';
+    }
+
     @action goTo(path) {
         this.hostRouter.transitionTo('console.solid-protocol.data.index', { queryParams: { path: path || null, file: null } });
     }
@@ -260,59 +305,47 @@ export default class DataIndexController extends Controller {
         });
     }
 
+    /** Opens the export sheet for the folder on screen, with each kind counted (only those this user may export). */
     @action exportRecords() {
         const state = new ExportState(this.path ?? '');
-        const updateButtons = () =>
-            this.modalsManager.setOptions({
-                acceptButtonText: state.acceptText,
-                acceptButtonIcon: state.result ? 'folder-open' : 'file-export',
-                acceptButtonDisabled: !state.result && (state.counts === null || state.total === 0),
-                declineButtonText: state.result ? 'Close' : 'Cancel',
-            });
-
-        this.modalsManager.show('modals/import-solid-resources', {
-            title: 'Export Fleet-Ops records to your pod',
-            acceptButtonText: state.acceptText,
-            acceptButtonIcon: 'file-export',
-            acceptButtonDisabled: true,
-            state,
-            toggleType: (key) => {
-                state.selected = state.selected.includes(key) ? state.selected.filter((selected) => selected !== key) : [...state.selected, key];
-                updateButtons();
-            },
-            confirm: async (modal) => {
-                if (state.result) {
-                    modal.done();
-                    return this.goTo(this.path);
-                }
-                if (state.selected.length === 0) {
-                    return this.notifications.warning('Choose at least one kind of record to export.');
-                }
-
-                modal.startLoading();
-                try {
-                    state.result = await this.fetch.post('data/import', { resource_types: state.selected, path: this.path ?? '' }, NAMESPACE);
-                    this.hostRouter.refresh();
-                    updateButtons();
-                } catch (error) {
-                    this.notifications.serverError(error);
-                } finally {
-                    modal.stopLoading();
-                }
-            },
-        });
+        this.exportState = state;
 
         this.fetch
             .get('data/counts', {}, NAMESPACE)
-            .then(({ counts }) => {
-                state.counts = counts;
-                state.selected = EXPORT_TYPES.filter((type) => (counts?.[type.key] ?? 0) > 0).map((type) => type.key);
+            .then(({ counts, allowed }) => {
+                state.allowed = Array.isArray(allowed) ? allowed : null;
+                state.counts = counts ?? {};
+                state.selected = EXPORT_TYPES.filter((type) => (counts?.[type.key] ?? 0) > 0 && (state.allowed?.includes(type.key) ?? true)).map((type) => type.key);
             })
             .catch((error) => {
                 state.countError = error.message;
                 state.counts = {};
-            })
-            .finally(updateButtons);
+            });
+    }
+
+    @action closeExport() {
+        this.exportState = null;
+    }
+
+    /** After an export: the folder it went into, with the sheet closed. */
+    @action openExportedFolder() {
+        const path = this.exportState?.folderPath ?? '';
+        this.exportState = null;
+        this.goTo(path);
+    }
+
+    /** Runs the export; the sheet stays open on the result, so the user sees what was written and what failed. */
+    @task *runExport() {
+        const state = this.exportState;
+        if (!state || state.selected.length === 0) {
+            return this.notifications.warning('Choose at least one kind of record to export.');
+        }
+        try {
+            state.result = yield this.fetch.post('data/import', { resource_types: state.selected, path: state.folderPath }, NAMESPACE);
+            this.hostRouter.refresh();
+        } catch (error) {
+            this.notifications.serverError(error);
+        }
     }
 
     @action deleteItem(item) {

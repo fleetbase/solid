@@ -43,7 +43,7 @@
             "Write access checked before anything is written to the pod"
         ],
         "setup_steps": [
-            "An admin opens Admin, then Solid Protocol, then Solid Server Config",
+            "An admin opens System admin, then Solid, then Solid server",
             "Pick a public Solid server or enter your server's URL, test the connection, and save",
             "Open Solid from the console header and sign in with your WebID",
             "Open Pod data to browse your pod, or export your Fleet-Ops records into it"

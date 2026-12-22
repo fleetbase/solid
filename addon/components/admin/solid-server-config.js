@@ -34,6 +34,22 @@ export function parseServerUrl(value) {
     }
 }
 
+/** What the settings bar names for each field that differs from the saved value. */
+const LABELS = { url: 'Server URL', issuer: 'Sign-in server' };
+
+/** A check's pill: its words and tone (`console-admin-pill is-<tone>`). */
+const CHECK_PILLS = {
+    pass: { text: 'Passed', tone: 'ok' },
+    warn: { text: 'Warning', tone: 'warn' },
+    fail: { text: 'Failed', tone: 'crit' },
+    skipped: { text: 'Not checked', tone: 'neutral' },
+};
+
+/**
+ * System admin › Solid server: the server everyone signs in to, as settings rows. Edits are kept
+ * until saved from the page's settings bar (`Settings::Draft`), which names what is unsaved; the
+ * connection test runs against what is typed, saved or not.
+ */
 export default class AdminSolidServerConfigComponent extends Component {
     @service fetch;
     @service notifications;
@@ -43,6 +59,8 @@ export default class AdminSolidServerConfigComponent extends Component {
     @tracked loadError = null;
     @tracked testResult = null;
     @tracked showAdvanced = false;
+    /** The values as last loaded or saved, to tell what is unsaved. */
+    @tracked saved = null;
 
     constructor() {
         super(...arguments);
@@ -67,20 +85,42 @@ export default class AdminSolidServerConfigComponent extends Component {
         return this.parsed?.secure === false;
     }
 
-    get signedInUsersText() {
+    get signedInUsersTitle() {
         const count = this.signedInUsers;
         if (count === 0) {
-            return 'No users are signed in to Solid yet.';
+            return 'No users are signed in to Solid yet';
         }
-        return `${count} ${count === 1 ? 'user is' : 'users are'} signed in to Solid. Changing the server signs them out of Solid; they sign in again from Solid, Overview.`;
+        return `${count} ${count === 1 ? 'user is' : 'users are'} signed in to Solid`;
+    }
+
+    get signedInUsersText() {
+        return this.signedInUsers === 0 ? 'They sign in from Solid, with their WebID.' : 'Changing the server signs them out of Solid. They sign in again from Solid.';
+    }
+
+    get isFirstLoad() {
+        return this.loadServerConfig.isRunning && !this.saved;
+    }
+
+    get changes() {
+        if (!this.saved) {
+            return [];
+        }
+        return Object.keys(LABELS)
+            .filter((key) => this[key].trim() !== this.saved[key])
+            .map((key) => LABELS[key]);
     }
 
     get testChecks() {
-        return (this.testResult?.checks ?? []).map((check) => ({
-            ...check,
-            icon: { pass: 'circle-check', warn: 'triangle-exclamation', fail: 'circle-xmark', skipped: 'circle-minus' }[check.status],
-            iconClass: { pass: 'text-green-500', warn: 'text-amber-500', fail: 'text-red-500', skipped: 'text-gray-400' }[check.status],
-        }));
+        return (this.testResult?.checks ?? []).map((check) => ({ ...check, pill: CHECK_PILLS[check.status] ?? CHECK_PILLS.skipped }));
+    }
+
+    /** Where the test ran, and that it saved nothing. */
+    get testSummary() {
+        const { url, issuer } = this.testResult ?? {};
+        if (!url) {
+            return '';
+        }
+        return `Ran against ${url}${issuer && issuer !== url ? `, signing in at ${issuer}` : ''}. Nothing was saved.`;
     }
 
     payload() {
@@ -109,6 +149,13 @@ export default class AdminSolidServerConfigComponent extends Component {
         this.showAdvanced = !this.showAdvanced;
     }
 
+    @action discard() {
+        this.url = this.saved?.url ?? '';
+        this.issuer = this.saved?.issuer ?? '';
+        this.showAdvanced = Boolean(this.issuer);
+        this.testResult = null;
+    }
+
     @task *loadServerConfig() {
         try {
             const config = yield this.fetch.get('server-config', {}, NAMESPACE);
@@ -116,6 +163,7 @@ export default class AdminSolidServerConfigComponent extends Component {
             this.issuer = config.issuer ?? '';
             this.showAdvanced = Boolean(config.issuer);
             this.signedInUsers = config.signed_in_users ?? 0;
+            this.saved = { url: this.url.trim(), issuer: this.issuer.trim() };
         } catch (error) {
             this.loadError = error.message;
         }

@@ -34,20 +34,22 @@ export default {
             ],
         });
 
-        // Admin: the Solid server everyone signs in to
+        // System admin (EX2): the Solid server everyone signs in to, at /admin/solid?view=server.
         menuService.registerAdminMenuPanel(
-            'Solid Protocol',
+            'Solid',
             [
                 new MenuItem({
-                    title: 'Solid Server Config',
+                    title: 'Solid server',
+                    slug: 'server',
+                    kind: 'settings',
+                    priority: 10,
                     icon: 'server',
-                    description: 'The Solid server users sign in to and keep their pods on, with a connection test before you save.',
+                    description: 'The Solid server users sign in to and keep their pods on',
+                    keywords: ['solid', 'pod', 'webid', 'oidc', 'issuer', 'identity provider', 'linked data', 'connection test'],
                     component: new ExtensionComponent('@fleetbase/solid-engine', 'admin/solid-server-config'),
                 }),
             ],
-            {
-                slug: 'solid-server',
-            }
+            { slug: 'solid', icon: 'cubes', priority: 40 }
         );
     },
 };

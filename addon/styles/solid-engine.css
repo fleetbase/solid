@@ -1,3 +1,363 @@
-.solid-fleetbase-home-container {
-    padding: 2rem;
+/* Solid. Colours come from the console's --fb-* tokens, so dark mode follows. Never a utility class name as a selector. */
+
+/* ── System admin › Solid server ─────────────────────────────────────── */
+
+.solid-admin-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.solid-admin-preset {
+    height: 30px;
+    padding: 0 12px;
+    border: 1px solid var(--fb-border);
+    border-radius: 15px;
+    background: var(--fb-surface);
+    color: var(--fb-text);
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.solid-admin-preset:hover {
+    border-color: var(--fb-muted);
+}
+
+.solid-admin-preset.is-active {
+    border-color: var(--fb-accent);
+    background: var(--fb-info-subtle);
+    color: var(--fb-info);
+}
+
+.solid-admin-preset:focus-visible {
+    outline: 2px solid var(--fb-focus);
+    outline-offset: 2px;
+}
+
+.solid-admin-settings .form-input.is-invalid {
+    border-color: var(--fb-critical);
+}
+
+.solid-admin-error {
+    margin: 0;
+    padding: 0 16px 12px;
+    color: var(--fb-critical);
+    font-size: 12.5px;
+}
+
+/* ── The pod ─────────────────────────────────────────────────────────── */
+
+.solid-pod-header .next-view-section-subheader-left {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.solid-pod-header .next-view-section-subheader-left-inner-wrapper {
+    min-width: 0;
+}
+
+.solid-pod-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+}
+
+.solid-pod-summary {
+    color: var(--fb-muted);
+    font-size: 12.5px;
+    white-space: nowrap;
+}
+
+.solid-pod-path {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.solid-pod-path-icon {
+    color: var(--fb-muted);
+    flex: none;
+}
+
+.solid-pod-path-link,
+.solid-pod-path-current {
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.solid-pod-path-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fb-accent);
+    font: inherit;
+    cursor: pointer;
+}
+
+.solid-pod-path-link:hover {
+    text-decoration: underline;
+}
+
+.solid-pod-path-current {
+    color: var(--fb-text);
+    font-weight: 600;
+}
+
+.solid-pod-path-sep {
+    color: var(--fb-muted);
+}
+
+.solid-pod-body {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: auto;
+}
+
+/* Table cells stay on one line. */
+.solid-pod-body td,
+.solid-pod-body td > * {
+    white-space: nowrap;
+}
+
+.solid-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fb-text);
+    font: inherit;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+}
+
+.solid-name > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.solid-name:hover > span {
+    text-decoration: underline;
+}
+
+.solid-name.is-active {
+    color: var(--fb-info);
+    font-weight: 600;
+}
+
+.solid-name-folder {
+    color: #d97706;
+}
+
+.solid-name-file {
+    color: #7c4dff;
+}
+
+/* ── Sheets: a file, the export ──────────────────────────────────────── */
+
+.solid-sheet-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.solid-sheet-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.solid-sheet-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    width: 100%;
+}
+
+.solid-details {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 8px 12px;
+    margin: 0;
+    font-size: 13px;
+}
+
+.solid-details dt {
+    color: var(--fb-muted);
+}
+
+.solid-details dd {
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--fb-text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.solid-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+}
+
+.solid-code {
+    margin: 0;
+    padding: 14px 16px;
+    border-radius: 11px;
+    background: var(--fb-subtle);
+    color: var(--fb-text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.solid-ttl-comment,
+.solid-ttl-keyword {
+    color: var(--fb-muted);
+}
+
+.solid-ttl-iri {
+    color: var(--fb-info);
+}
+
+.solid-ttl-string {
+    color: var(--fb-ok);
+}
+
+.solid-ttl-prefixed {
+    color: #7c4dff;
+}
+
+[data-theme='dark'] .solid-ttl-prefixed,
+[data-theme='dark'] .solid-name-file {
+    color: #a78bfa;
+}
+
+.solid-muted {
+    margin: 0;
+    color: var(--fb-muted);
+    font-size: 13px;
+}
+
+.solid-ok {
+    color: var(--fb-ok);
+}
+
+.solid-critical {
+    color: var(--fb-critical);
+}
+
+.solid-kinds {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--fb-border);
+    border-radius: 12px;
+    list-style: none;
+}
+
+.solid-kinds > li + li,
+.solid-kinds > .solid-kind + .solid-kind {
+    border-top: 1px solid var(--fb-border);
+}
+
+.solid-kind {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+    font-size: 13px;
+}
+
+.solid-kind.is-choice {
+    cursor: pointer;
+}
+
+.solid-kind.is-choice:hover {
+    background: var(--fb-subtle);
+}
+
+.solid-kind.is-disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.solid-kind.is-disabled:hover {
+    background: none;
+}
+
+.solid-kind input,
+.solid-kind svg {
+    margin-top: 2px;
+    flex: none;
+}
+
+.solid-kind-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.solid-kind-name {
+    color: var(--fb-text);
+    font-weight: 600;
+}
+
+.solid-kind-sub,
+.solid-kind-count {
+    color: var(--fb-muted);
+    font-size: 12.5px;
+}
+
+.solid-kind-count {
+    white-space: nowrap;
+}
+
+.solid-export-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    border-radius: 11px;
+    background: var(--fb-subtle);
+    font-size: 13px;
+}
+
+.solid-export-layout strong {
+    color: var(--fb-text);
+    font-weight: 600;
+}
+
+.solid-export-layout ul {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--fb-text);
+}
+
+.solid-export-layout li {
+    display: flex;
+    gap: 16px;
+}
+
+.solid-export-layout li > span:first-child {
+    width: 96px;
 }
