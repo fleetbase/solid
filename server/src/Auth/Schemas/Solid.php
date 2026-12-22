@@ -25,11 +25,15 @@ class Solid
 
     /**
      * Guards these permissions should apply to.
+     *
+     * @var array<int, string>
      */
     public array $guards = ['sanctum'];
 
     /**
      * The permission schema resources.
+     *
+     * @var array<int, array<string, mixed>>
      */
     public array $resources = [
         [
@@ -41,6 +45,8 @@ class Solid
 
     /**
      * Policies provided by this schema.
+     *
+     * @var array<int, array<string, mixed>>
      */
     public array $policies = [
         [
