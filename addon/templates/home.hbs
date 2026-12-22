@@ -1,160 +1,94 @@
-<Layout::Section::Header @title="Overview">
-    {{#if this.isAuthenticated}}
-        <Button @icon="rotate" @onClick={{this.refresh}} @helpText="Refresh" class="mr-2" />
-        <Button @icon="right-from-bracket" @text="Sign out of Solid" @onClick={{perform this.logout}} @isLoading={{this.logout.isRunning}} />
-    {{/if}}
-</Layout::Section::Header>
-
-<Layout::Section::Body class="overflow-y-auto h-full" {{did-insert this.showRedirectMessages}}>
-    {{#if this.isAuthenticated}}
-        <div class="p-6 max-w-6xl space-y-5">
-            {{#if this.status.error}}
-                <InfoBlock @type="warning" @icon="triangle-exclamation" @text={{this.status.error}} />
+{{! Solid's one page. Signed in: the pod, one folder as a console table; in a window the bar names the page, so the folder path stands where the title would. Who you are, a file and the export open in sheets over the list. Signed out: how to connect. }}
+{{#if this.isAuthenticated}}
+    <Layout::Section::Header
+        @title="Pod"
+        @searchQuery={{this.filter}}
+        @onSearch={{this.setFilter}}
+        @searchPlaceholder="Filter this folder"
+        @actionsWrapperClass="solid-pod-actions"
+        class="solid-pod-header"
+    >
+        <:afterTitle>
+            <Solid::PodPath @crumbs={{this.breadcrumbs}} @onGoTo={{this.goTo}} />
+        </:afterTitle>
+        <:default>
+            <Solid::AccountChip @name={{this.displayName}} @initial={{this.initial}} @server={{this.serverHost}} @hasProblem={{this.status.error}} @onOpen={{this.openAccount}} />
+            {{#if this.isCanvas}}
+                <Layout::Resource::SelectionBar @table={{this.table}} @actions={{this.bulkActions}} />
+            {{else if this.selected.length}}
+                <Button @icon="trash" @type="danger" @text="Delete {{this.selected.length}} selected" @onClick={{this.deleteSelected}} />
             {{/if}}
+            <Button @icon="rotate" @onClick={{this.reload}} @helpText="Refresh" />
+            <Button @icon="folder-plus" @text="New folder" @onClick={{this.createFolder}} @disabled={{this.hasError}} data-test-solid-new-folder />
+            <Button @icon="file-export" @type="primary" @text="Export records here" @onClick={{this.exportRecords}} @disabled={{this.hasError}} data-test-solid-export />
+        </:default>
+    </Layout::Section::Header>
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                <section class="lg:col-span-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6" aria-label="Your Solid identity">
-                    <div class="flex items-center gap-4 mb-4">
-                        <div
-                            class="w-12 h-12 flex-none rounded-full bg-violet-100 dark:bg-violet-900 text-violet-800 dark:text-violet-200 text-xl font-bold flex items-center justify-center"
-                            aria-hidden="true"
-                        >{{this.initial}}</div>
-                        <div class="flex-1 min-w-0">
-                            <div class="text-base font-semibold text-gray-900 dark:text-white truncate">{{this.displayName}}</div>
-                            {{#unless this.profile.name}}
-                                <div class="text-sm text-gray-500 dark:text-gray-400">No name in your Solid profile. Add one on your Solid server and it shows here.</div>
-                            {{/unless}}
-                        </div>
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
-                            <span class="w-2 h-2 rounded-full bg-green-500" aria-hidden="true"></span>Connected
-                        </span>
-                    </div>
-                    <dl class="text-sm divide-y divide-gray-200 dark:divide-gray-700 border-t border-gray-200 dark:border-gray-700">
-                        <div class="flex items-center gap-3 py-3">
-                            <dt class="w-28 flex-none text-gray-500 dark:text-gray-400">WebID</dt>
-                            <dd class="flex-1 min-w-0 font-mono text-xs text-gray-900 dark:text-gray-100 break-all">{{this.profile.webid}}</dd>
-                            <Button @size="xs" @icon="copy" @helpText="Copy WebID" @onClick={{fn this.copy this.profile.webid "WebID"}} />
-                        </div>
-                        <div class="flex items-center gap-3 py-3">
-                            <dt class="w-28 flex-none text-gray-500 dark:text-gray-400">Pod</dt>
-                            <dd class="flex-1 min-w-0 font-mono text-xs text-gray-900 dark:text-gray-100 break-all">{{this.profile.pod_url}}</dd>
-                            <Button @size="xs" @icon="copy" @helpText="Copy pod URL" @onClick={{fn this.copy this.profile.pod_url "Pod URL"}} />
-                        </div>
-                        {{#if this.profile.email}}
-                            <div class="flex items-center gap-3 py-3">
-                                <dt class="w-28 flex-none text-gray-500 dark:text-gray-400">Email</dt>
-                                <dd class="flex-1 min-w-0 text-gray-900 dark:text-gray-100 break-all">{{this.profile.email}}</dd>
-                            </div>
-                        {{/if}}
-                        <div class="flex items-center gap-3 py-3">
-                            <dt class="w-28 flex-none text-gray-500 dark:text-gray-400">Solid server</dt>
-                            <dd class="flex-1 min-w-0 font-mono text-xs text-gray-900 dark:text-gray-100 break-all">{{this.status.server}}</dd>
-                        </div>
-                        {{#if this.connectedAt}}
-                            <div class="flex items-center gap-3 py-3">
-                                <dt class="w-28 flex-none text-gray-500 dark:text-gray-400">Signed in</dt>
-                                <dd class="flex-1 min-w-0 text-gray-900 dark:text-gray-100">{{this.connectedAt}} · the session renews itself, so you stay signed in until you sign out</dd>
-                            </div>
-                        {{/if}}
-                    </dl>
-                </section>
-
-                <div class="flex flex-col gap-5">
-                    <button
-                        type="button"
-                        class="text-left rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5 hover:border-blue-400 dark:hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        {{on "click" this.openData}}
-                    >
-                        <FaIcon @icon="folder-open" class="text-blue-500 text-lg" />
-                        <span class="block mt-2 text-sm font-semibold text-gray-900 dark:text-white">Browse pod data</span>
-                        <span class="block mt-1 text-sm text-gray-500 dark:text-gray-400">Folders and files in your pod, with previews.</span>
-                    </button>
-                    <button
-                        type="button"
-                        class="text-left rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5 hover:border-blue-400 dark:hover:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        {{on "click" this.exportRecords}}
-                    >
-                        <FaIcon @icon="file-export" class="text-violet-500 text-lg" />
-                        <span class="block mt-2 text-sm font-semibold text-gray-900 dark:text-white">Export Fleet-Ops records</span>
-                        <span class="block mt-1 text-sm text-gray-500 dark:text-gray-400">Write vehicles, drivers, contacts and orders to your pod.</span>
-                    </button>
-                </div>
-            </div>
-
-            {{#if this.permissions}}
-                <section class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5">
-                    <h2 class="text-sm font-semibold text-gray-900 dark:text-white">What Fleetbase can do in your pod</h2>
-                    <p class="mt-1 mb-4 text-xs text-gray-500 dark:text-gray-400">Checked when this page loads, from the access your Solid server reports for your pod.</p>
-                    <ul class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
-                        {{#each this.permissions as |permission|}}
-                            <li class="flex items-start gap-2">
-                                {{#if permission.allowed}}
-                                    <FaIcon @icon="check" class="text-green-500 mt-0.5" />
-                                    <span class="text-gray-900 dark:text-gray-100">{{permission.label}}</span>
-                                {{else}}
-                                    <FaIcon @icon="xmark" class="text-amber-500 mt-0.5" />
-                                    <span class="text-gray-900 dark:text-gray-100">{{permission.label}}<span
-                                            class="block text-xs text-gray-500 dark:text-gray-400"
-                                        >{{permission.missing}}</span></span>
-                                {{/if}}
-                            </li>
-                        {{/each}}
-                    </ul>
-                </section>
-            {{/if}}
-        </div>
-    {{else}}
-        <div class="p-6 md:p-10">
-            <div class="max-w-4xl mx-auto space-y-8">
-                <div class="flex flex-wrap items-start gap-5">
-                    <SolidBrandIcon @options={{hash width=56 height=56}} />
-                    <div class="flex-1 min-w-[280px]">
-                        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Connect Fleetbase to your Solid pod</h1>
-                        <p class="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-400 max-w-2xl">A Solid pod is personal data storage you control. Sign in with your WebID and Fleetbase
-                            can browse your pod and write your Fleet-Ops vehicles, drivers, contacts and orders to it as linked data.</p>
-                    </div>
-                </div>
-
-                <ol class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <li class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5">
-                        <span class="text-xs font-semibold text-violet-600 dark:text-violet-400">STEP 1</span>
-                        <span class="block mt-1 text-sm font-semibold text-gray-900 dark:text-white">Sign in with Solid</span>
-                        <span class="block mt-1 text-sm text-gray-500 dark:text-gray-400">You approve Fleetbase on your Solid server's own page. Fleetbase never sees your Solid password.</span>
-                    </li>
-                    <li class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5">
-                        <span class="text-xs font-semibold text-violet-600 dark:text-violet-400">STEP 2</span>
-                        <span class="block mt-1 text-sm font-semibold text-gray-900 dark:text-white">Browse your pod</span>
-                        <span class="block mt-1 text-sm text-gray-500 dark:text-gray-400">See folders and files, preview documents, create folders and delete what you no longer need.</span>
-                    </li>
-                    <li class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5">
-                        <span class="text-xs font-semibold text-violet-600 dark:text-violet-400">STEP 3</span>
-                        <span class="block mt-1 text-sm font-semibold text-gray-900 dark:text-white">Export records</span>
-                        <span class="block mt-1 text-sm text-gray-500 dark:text-gray-400">Each record becomes its own Turtle document, in a folder per kind, that other Solid apps can read.</span>
-                    </li>
-                </ol>
-
-                <div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5 flex flex-wrap items-center gap-5">
-                    <div class="flex-1 min-w-[280px]">
-                        <span class="block text-xs text-gray-500 dark:text-gray-400">You will sign in at</span>
-                        <span class="block mt-0.5 font-mono text-sm text-gray-900 dark:text-white break-all">{{this.status.server}}</span>
-                        <span class="block mt-1 text-xs text-gray-500 dark:text-gray-400">Your pod is on another server? An administrator changes it under Admin, Solid Protocol, Solid
-                            Server.</span>
-                    </div>
-                    <Button
-                        @text="Sign in with Solid"
-                        @icon="right-to-bracket"
-                        @type="primary"
-                        @size="lg"
-                        @onClick={{perform this.authenticate}}
-                        @isLoading={{this.authenticate.isRunning}}
-                    />
-                </div>
-
-                {{#if (or this.signInError this.status.error)}}
-                    <InfoBlock @type="warning" @icon="triangle-exclamation" @text={{or this.signInError this.status.error}} />
+    <Layout::Section::Body
+        class="solid-pod-body"
+        {{window-claim}}
+        {{did-insert this.showRedirectMessages}}
+        {{did-insert this.openRequestedExport}}
+        {{did-update this.openRequestedExport this.export}}
+    >
+        {{#if this.folder.error}}
+            <EmptyState @icon="triangle-exclamation" @tone="critical" @title="This folder could not be opened" @description={{this.folder.error}}>
+                <Button @icon="rotate" @text="Try again" @onClick={{this.reload}} />
+                {{#if this.breadcrumbs.length}}
+                    <Button @icon="server" @text="Go to the pod root" @onClick={{fn this.goTo ""}} />
+                {{else}}
+                    <Button @icon="right-to-bracket" @text="Sign in to Solid again" @onClick={{perform this.authenticate}} @isLoading={{this.authenticate.isRunning}} />
                 {{/if}}
-            </div>
-        </div>
+            </EmptyState>
+        {{else if (eq this.allRows.length 0)}}
+            <EmptyState @icon="folder-open" @title="This folder is empty" @description="Create a folder, or export Fleet-Ops records into it.">
+                <Button @icon="folder-plus" @text="New folder" @onClick={{this.createFolder}} />
+                <Button @icon="file-export" @type="primary" @text="Export records here" @onClick={{this.exportRecords}} />
+            </EmptyState>
+        {{else if (eq this.rows.length 0)}}
+            <EmptyState @icon="magnifying-glass" @tone="neutral" @title="Nothing matches “{{this.filter}}”" @description="Only this folder is filtered, by name.">
+                <Button @text="Clear the filter" @onClick={{this.clearFilter}} />
+            </EmptyState>
+        {{else}}
+            <Table @rows={{this.rows}} @columns={{this.columns}} @selectable={{true}} @canSelectAll={{true}} @pagination={{false}} @onSetup={{fn (mut this.table)}} />
+            <p class="solid-pod-summary is-foot" data-test-solid-summary>{{this.summary}}</p>
+        {{/if}}
+    </Layout::Section::Body>
+
+    {{#if this.file}}
+        <Solid::FileSheet @path={{this.file}} @onClose={{this.closePreview}} @onDelete={{this.deleteItem}} />
     {{/if}}
-    <Spacer @height="200px" />
-</Layout::Section::Body>
+
+    {{#if this.exportState}}
+        <Solid::ExportSheet
+            @state={{this.exportState}}
+            @onClose={{this.closeExport}}
+            @onExport={{perform this.runExport}}
+            @onOpenFolder={{this.openExportedFolder}}
+            @isRunning={{this.runExport.isRunning}}
+        />
+    {{/if}}
+
+    {{#if this.account}}
+        <Solid::AccountSheet
+            @status={{this.status}}
+            @name={{this.displayName}}
+            @initial={{this.initial}}
+            @connectedAt={{this.connectedAt}}
+            @permissions={{this.permissions}}
+            @onCopy={{this.copy}}
+            @onSignOut={{perform this.logout}}
+            @isSigningOut={{this.logout.isRunning}}
+            @onClose={{this.closeAccount}}
+        />
+    {{/if}}
+{{else}}
+    <Layout::Section::Body class="solid-connect-body" {{window-claim}} {{did-insert this.showRedirectMessages}}>
+        <Solid::Connect
+            @server={{this.status.server}}
+            @error={{or this.signInError this.status.error}}
+            @onSignIn={{perform this.authenticate}}
+            @isSigningIn={{this.authenticate.isRunning}}
+        />
+    </Layout::Section::Body>
+{{/if}}

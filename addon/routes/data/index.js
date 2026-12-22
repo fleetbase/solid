@@ -1,23 +1,12 @@
 import Route from '@ember/routing/route';
 import { inject as service } from '@ember/service';
 
+/** The pod moved to Solid's own page; links to the old Pod data page land there, in the same folder. */
 export default class DataIndexRoute extends Route {
-    @service fetch;
+    @service hostRouter;
 
-    queryParams = {
-        path: { refreshModel: true },
-    };
-
-    model({ path }) {
-        return this.fetch.get('data', { path: path ?? '' }, { namespace: 'solid/int/v1' }).catch((error) => ({ error: error.message, path: path ?? '', breadcrumbs: [], contents: [] }));
-    }
-
-    /** The table belongs to the page being left; the next render sets up a new one. */
-    resetController(controller, isExiting) {
-        controller.table = null;
-        controller.filter = '';
-        if (isExiting) {
-            controller.file = null;
-        }
+    beforeModel(transition) {
+        const { path, file, export: exporting } = transition.to?.queryParams ?? {};
+        return this.hostRouter.transitionTo('console.solid-protocol.home', { queryParams: { path: path ?? null, file: file ?? null, export: exporting ?? null } });
     }
 }

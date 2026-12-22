@@ -361,3 +361,214 @@
 .solid-export-layout li > span:first-child {
     width: 96px;
 }
+
+.solid-pod-summary.is-foot {
+    margin: 0;
+    padding: 10px 16px 16px;
+}
+
+/* ── Who is signed in ────────────────────────────────────────────────── */
+
+.solid-account-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 30px;
+    max-width: 280px;
+    padding: 0 10px 0 5px;
+    border: 1px solid var(--fb-border);
+    border-radius: 9px;
+    background: var(--fb-surface);
+    color: var(--fb-text);
+    font-size: 12.5px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.solid-account-chip:hover {
+    background: var(--fb-subtle);
+}
+
+.solid-account-chip:focus-visible {
+    outline: 2px solid var(--fb-focus);
+    outline-offset: 2px;
+}
+
+.solid-account-chip-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.solid-account-chip-dot {
+    width: 7px;
+    height: 7px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--fb-ok);
+}
+
+.solid-account-chip-dot.is-warn {
+    background: var(--fb-warn);
+}
+
+.solid-avatar {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    border-radius: 12px;
+    background: var(--fb-info-subtle);
+    color: var(--fb-info);
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.solid-avatar.is-small {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    font-size: 10.5px;
+}
+
+.solid-identity {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.solid-identity-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.solid-identity-name {
+    overflow: hidden;
+    color: var(--fb-text);
+    font-size: 16px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.solid-row-mono .fb-settings-row-sub {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+/* ── Signed out ──────────────────────────────────────────────────────── */
+
+.solid-connect-body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100%;
+    padding: 32px 24px;
+    overflow: auto;
+}
+
+.solid-connect {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    width: 720px;
+    max-width: 100%;
+}
+
+.solid-connect-head {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.solid-connect-head > svg,
+.solid-connect-head > span {
+    flex: none;
+}
+
+.solid-connect-title {
+    margin: 0 0 4px;
+    color: var(--fb-text);
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.solid-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.solid-steps > li {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px;
+    border: 1px solid var(--fb-border);
+    border-radius: 12px;
+    background: var(--fb-surface);
+}
+
+.solid-step-number {
+    color: #7c4dff;
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+[data-theme='dark'] .solid-step-number {
+    color: #a78bfa;
+}
+
+.solid-step-title {
+    color: var(--fb-text);
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.solid-connect-action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 16px;
+    border: 1px solid var(--fb-border);
+    border-radius: 12px;
+    background: var(--fb-surface);
+}
+
+.solid-connect-where {
+    display: flex;
+    flex: 1 1 280px;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.solid-connect-where .solid-mono {
+    color: var(--fb-text);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.solid-connect-where .solid-muted {
+    font-size: 12px;
+}
+
+@media (width <= 640px) {
+    .solid-steps {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .solid-connect-action > .btn-wrapper,
+    .solid-connect-action button {
+        width: 100%;
+    }
+}

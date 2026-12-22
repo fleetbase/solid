@@ -20,16 +20,24 @@ export default {
             description: 'Connect a Solid WebID, browse your pod and export Fleet-Ops records to it as linked data.',
             shortcuts: [
                 {
-                    title: 'Solid Overview',
-                    description: 'Sign in with your WebID, and see your pod, its server and what Fleetbase may do in it.',
-                    icon: 'id-card',
+                    title: 'Pod',
+                    description: 'Browse and preview your Solid pod, create folders and delete files. Signed out, sign in with your WebID here.',
+                    icon: 'folder-tree',
                     route: 'console.solid-protocol.home',
                 },
                 {
-                    title: 'Pod Data',
-                    description: 'Browse and preview your Solid pod, create and delete folders and files, and export Fleet-Ops records into it.',
-                    icon: 'folder-tree',
-                    route: 'console.solid-protocol.data',
+                    title: 'Solid account',
+                    description: 'Your WebID, pod and Solid server, what Fleetbase may do in your pod, and signing out.',
+                    icon: 'id-card',
+                    route: 'console.solid-protocol.home',
+                    queryParams: { account: true },
+                },
+                {
+                    title: 'Export records',
+                    description: 'Write vehicles, drivers, contacts and orders to your pod as linked data.',
+                    icon: 'file-export',
+                    route: 'console.solid-protocol.home',
+                    queryParams: { export: true },
                 },
             ],
         });
