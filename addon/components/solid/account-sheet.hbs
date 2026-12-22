@@ -44,7 +44,7 @@
             {{#if @permissions}}
                 <Settings::Section @title="What Fleetbase can do in your pod" @tip="Read from the access your Solid server reports for your pod, when Solid opened. Refresh reads it again.">
                     {{#each @permissions as |permission|}}
-                        <Settings::Row @label={{permission.label}} @sub={{unless permission.allowed permission.missing}}>
+                        <Settings::Row @label={{permission.label}} @sub={{unless permission.allowed permission.missing}} class="solid-row-wrap">
                             {{#if permission.allowed}}
                                 <span class="console-admin-pill is-ok"><span class="console-admin-pill-dot"></span>Allowed</span>
                             {{else}}

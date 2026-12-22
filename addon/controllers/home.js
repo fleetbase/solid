@@ -2,10 +2,11 @@ import Controller from '@ember/controller';
 import { action } from '@ember/object';
 import { inject as service } from '@ember/service';
 import { getOwner } from '@ember/application';
+import { next } from '@ember/runloop';
 import { tracked } from '@glimmer/tracking';
 import { task } from 'ember-concurrency';
 import { shellState } from '@fleetbase/ember-ui/services/shell';
-import { kindLabel, formatBytes, formatModified, displayPath } from '../../utils/pod-item';
+import { kindLabel, formatBytes, formatModified, displayPath } from '../utils/pod-item';
 
 const NAMESPACE = { namespace: 'solid/int/v1' };
 
@@ -383,11 +384,13 @@ export default class HomeController extends Controller {
     @task *logout() {
         try {
             yield this.fetch.post('logout', {}, NAMESPACE);
-            this.account = null;
-            this.file = null;
             this.exportState = null;
             this.notifications.success('Signed out of Solid.');
             yield this.homeRoute.refreshPod();
+            // After the reload, so the refresh does not put the sheets' query params back.
+            this.account = null;
+            this.file = null;
+            this.export = null;
         } catch (error) {
             this.notifications.serverError(error);
         }
@@ -412,11 +415,22 @@ export default class HomeController extends Controller {
     }
 
     /** Opened from the overview's "Export Fleet-Ops records" with `?export=true`. */
+    /**
+     * The export sheet follows `?export`: the dock's Export records opens it, and it stays in the URL while
+     * the sheet is open, so picking another Solid page (which clears it) closes the sheet.
+     */
     @action openRequestedExport() {
-        if (this.export) {
-            this.export = null;
-            this.exportRecords();
-        }
+        // After this render: it has already read what opening or closing the sheet changes.
+        next(() => {
+            if (this.isDestroying || this.isDestroyed) {
+                return;
+            }
+            if (this.export && !this.exportState) {
+                this.exportRecords();
+            } else if (!this.export && this.exportState && !this.runExport.isRunning) {
+                this.exportState = null;
+            }
+        });
     }
 
     @action createFolder() {
@@ -451,6 +465,9 @@ export default class HomeController extends Controller {
     @action exportRecords() {
         const state = new ExportState(this.path ?? '');
         this.exportState = state;
+        if (!this.export) {
+            this.export = true;
+        }
 
         this.fetch
             .get('data/counts', {}, NAMESPACE)
@@ -467,12 +484,14 @@ export default class HomeController extends Controller {
 
     @action closeExport() {
         this.exportState = null;
+        this.export = null;
     }
 
     /** After an export: the folder it went into, with the sheet closed. */
     @action openExportedFolder() {
         const path = this.exportState?.folderPath ?? '';
         this.exportState = null;
+        this.export = null;
         this.goTo(path);
     }
 

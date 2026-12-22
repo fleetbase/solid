@@ -1,6 +1,7 @@
 import Route from '@ember/routing/route';
 import { inject as service } from '@ember/service';
 import { action } from '@ember/object';
+import { getOwner } from '@ember/application';
 
 const NAMESPACE = { namespace: 'solid/int/v1' };
 
@@ -36,6 +37,23 @@ export default class HomeRoute extends Route {
         return { status, folder };
     }
 
+    /** The window and the context bar name the page "Pod", not the route's own name ("Home"). An older console has no context bar. */
+    setupController(controller, model) {
+        super.setupController(controller, model);
+        let contextBar = null;
+        try {
+            contextBar = getOwner(this).lookup('service:context-bar');
+        } catch {
+            contextBar = null;
+        }
+        if (typeof contextBar?.setCrumbs === 'function') {
+            contextBar.setCrumbs([
+                { label: 'Solid', route: 'console.solid-protocol' },
+                { label: 'Pod', route: 'console.solid-protocol.home' },
+            ]);
+        }
+    }
+
     /** The table belongs to the page being left; the next render sets up a new one. */
     resetController(controller, isExiting) {
         controller.table = null;
@@ -43,6 +61,7 @@ export default class HomeRoute extends Route {
         if (isExiting) {
             controller.file = null;
             controller.account = null;
+            controller.export = null;
             controller.exportState = null;
         }
     }

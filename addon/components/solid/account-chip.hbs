@@ -2,6 +2,6 @@
 <button type="button" class="solid-account-chip" aria-label="Solid account: {{@name}} on {{@server}}" {{on "click" @onOpen}} data-test-solid-account-chip>
     <span class="solid-avatar is-small" aria-hidden="true">{{@initial}}</span>
     <span class="solid-account-chip-dot {{if @hasProblem 'is-warn'}}" aria-hidden="true"></span>
-    <span class="solid-account-chip-text">{{@name}} · {{@server}}</span>
+    <span class="solid-account-chip-text">{{@name}}</span>
     <FaIcon @icon="chevron-down" @size="xs" />
 </button>
