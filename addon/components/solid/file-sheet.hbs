@@ -1,0 +1,37 @@
+{{! A file of the pod in a sheet over the list: its details, what can be done with it, and a preview (Turtle highlighted). }}
+<Sheet @title={{this.name}} @width="lg" @resizable={{true}} @onClose={{@onClose}} class="solid-file-sheet" data-test-solid-file-sheet>
+    <:body>
+        <div class="solid-sheet-body" {{did-insert (perform this.load)}} {{did-update (perform this.load) @path}}>
+            {{#if this.load.isRunning}}
+                <Skeleton::Text @lines={{8}} />
+            {{else if this.error}}
+                <InfoBlock @type="danger" @icon="triangle-exclamation" @text={{this.error}} />
+            {{else if this.file}}
+                <dl class="solid-details">
+                    {{#each this.details as |detail|}}
+                        <dt>{{detail.label}}</dt>
+                        <dd class={{if detail.mono "solid-mono"}} title={{detail.value}}>{{detail.value}}</dd>
+                    {{/each}}
+                </dl>
+                <div class="solid-sheet-actions">
+                    <Button @size="sm" @icon="link" @text="Copy link" @onClick={{this.copyLink}} />
+                    <Button @size="sm" @icon="arrow-up-right-from-square" @text="Open on Solid server" @onClick={{this.openOnServer}} />
+                </div>
+                {{#if this.tokens}}
+                    <pre class="solid-code" aria-label="Contents of {{this.name}}">{{#each this.tokens as |token|}}<span class={{token.class}}>{{token.text}}</span>{{/each}}</pre>
+                {{else if this.file.too_large}}
+                    <InfoBlock @icon="circle-info" @text="This file is larger than 256 KB, so it is not previewed here. Open it on the Solid server to see it." />
+                {{else}}
+                    <InfoBlock @icon="circle-info" @text="This file is not text, so it cannot be previewed here. Open it on the Solid server to see it." />
+                {{/if}}
+            {{/if}}
+        </div>
+    </:body>
+    <:footer>
+        {{#if this.file}}
+            <div class="solid-sheet-footer">
+                <Button @icon="trash" @type="danger" @text="Delete" @onClick={{this.delete}} data-test-solid-file-delete />
+            </div>
+        {{/if}}
+    </:footer>
+</Sheet>

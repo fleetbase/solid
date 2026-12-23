@@ -7,6 +7,7 @@ use Fleetbase\Solid\Exceptions\PodException;
 use Fleetbase\Solid\Models\SolidIdentity;
 use Fleetbase\Solid\Services\PodService;
 use Fleetbase\Solid\Services\ResourceSyncService;
+use Fleetbase\Support\Auth;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -115,13 +116,18 @@ class DataController extends BaseController
      */
     public function counts(): JsonResponse
     {
+        $allowed = $this->exportableTypes();
+
         try {
-            return response()->json(['counts' => $this->sync->counts((string) session('company'))]);
+            $counts = $this->sync->counts((string) session('company'));
         } catch (\Throwable $e) {
             Log::error('[Solid] Counting records for export failed.', ['error' => $e->getMessage()]);
 
             return response()->json(['errors' => ['The number of records could not be counted. Fleet-Ops may not be installed.']], 500);
         }
+
+        // Only what this user may export is counted for them.
+        return response()->json(['counts' => array_intersect_key($counts, array_flip($allowed)), 'allowed' => $allowed]);
     }
 
     /**
@@ -136,13 +142,19 @@ class DataController extends BaseController
                 'path'             => ['nullable', 'string'],
             ], ['resource_types.required' => 'Choose at least one kind of record to export.']);
 
+            $types   = array_values(array_unique(array_filter((array) $request->input('resource_types'), 'is_string')));
+            $refused = array_diff($types, $this->exportableTypes());
+            if ($refused !== []) {
+                throw new PodException('You do not have permission to export ' . implode(', ', $refused) . '. An administrator can give you the Solid export permission and the Fleet-Ops permission to list them.', 403);
+            }
+
             $targetUrl = $this->pods->resolveUrl($podUrl, $this->path($request), true);
 
             if (!$this->pods->canWrite($identity, $targetUrl)) {
                 throw new PodException('Your WebID cannot write to ' . ($this->pods->relativePath($podUrl, $targetUrl) ?: 'the pod root') . '. Choose a folder you can write to, or give your WebID write access in the pod.', 403);
             }
 
-            $result = $this->sync->importResources($identity, $targetUrl, array_values(array_filter((array) $request->input('resource_types'), 'is_string')), (string) session('company'));
+            $result = $this->sync->importResources($identity, $targetUrl, $types, (string) session('company'));
 
             return [
                 'target_url' => $targetUrl,
@@ -177,6 +189,27 @@ class DataController extends BaseController
 
             return response()->json(['errors' => ['The Solid server could not be reached. Check the Solid server settings and try again.']], 502);
         }
+    }
+
+    /**
+     * The record types the signed-in user may export (see ResourceSyncService::permittedTypes).
+     *
+     * @return list<string>
+     */
+    private function exportableTypes(): array
+    {
+        $user = Auth::getUserFromSession();
+        if (!$user) {
+            return [];
+        }
+
+        return ResourceSyncService::permittedTypes(static function (string $permission): bool {
+            try {
+                return Auth::can($permission);
+            } catch (\Throwable) {
+                return false;
+            }
+        }, (bool) $user->isAdmin());
     }
 
     private function path(Request $request): string

@@ -1,0 +1,64 @@
+{{! Solid account: who is signed in, their pod and server, and what Fleetbase may do there; Sign out at the foot. }}
+<Sheet @title="Solid account" @width="md" @onClose={{@onClose}} class="solid-account-sheet" data-test-solid-account-sheet>
+    <:body>
+        <div class="solid-sheet-body">
+            <div class="solid-identity">
+                <span class="solid-avatar" aria-hidden="true">{{@initial}}</span>
+                <span class="solid-identity-text">
+                    <span class="solid-identity-name">{{@name}}</span>
+                    {{#unless @status.profile.name}}
+                        <span class="solid-muted">No name in your Solid profile, so the pod’s name is shown</span>
+                    {{/unless}}
+                </span>
+                {{#if @status.error}}
+                    <span class="console-admin-pill is-warn"><span class="console-admin-pill-dot"></span>Problem</span>
+                {{else}}
+                    <span class="console-admin-pill is-ok"><span class="console-admin-pill-dot"></span>Connected</span>
+                {{/if}}
+            </div>
+
+            {{#if @status.error}}
+                <InfoBlock @type="warning" @icon="triangle-exclamation" @text={{@status.error}} />
+            {{/if}}
+
+            <Settings::Section @title="Your Solid identity">
+                {{#if @status.profile.webid}}
+                    <Settings::Row @label="WebID" @sub={{@status.profile.webid}} class="solid-row-mono">
+                        <Button @size="xs" @icon="copy" @helpText="Copy WebID" @onClick={{fn @onCopy @status.profile.webid "WebID"}} />
+                    </Settings::Row>
+                {{/if}}
+                {{#if @status.profile.pod_url}}
+                    <Settings::Row @label="Pod" @sub={{@status.profile.pod_url}} class="solid-row-mono">
+                        <Button @size="xs" @icon="copy" @helpText="Copy pod URL" @onClick={{fn @onCopy @status.profile.pod_url "Pod URL"}} />
+                    </Settings::Row>
+                {{/if}}
+                {{#if @status.profile.email}}
+                    <Settings::Row @label="Email" @sub={{@status.profile.email}} />
+                {{/if}}
+                <Settings::Row @label="Solid server" @sub={{@status.server}} class="solid-row-mono" />
+                {{#if @connectedAt}}
+                    <Settings::Row @label="Signed in" @sub="{{@connectedAt}} · renews itself until you sign out" />
+                {{/if}}
+            </Settings::Section>
+
+            {{#if @permissions}}
+                <Settings::Section @title="What Fleetbase can do in your pod" @tip="Read from the access your Solid server reports for your pod, when Solid opened. Refresh reads it again.">
+                    {{#each @permissions as |permission|}}
+                        <Settings::Row @label={{permission.label}} @sub={{unless permission.allowed permission.missing}} class="solid-row-wrap">
+                            {{#if permission.allowed}}
+                                <span class="console-admin-pill is-ok"><span class="console-admin-pill-dot"></span>Allowed</span>
+                            {{else}}
+                                <span class="console-admin-pill is-warn"><span class="console-admin-pill-dot"></span>Not allowed</span>
+                            {{/if}}
+                        </Settings::Row>
+                    {{/each}}
+                </Settings::Section>
+            {{/if}}
+        </div>
+    </:body>
+    <:footer>
+        <div class="solid-sheet-footer">
+            <Button @icon="right-from-bracket" @text="Sign out of Solid" @onClick={{@onSignOut}} @isLoading={{@isSigningOut}} data-test-solid-sign-out />
+        </div>
+    </:footer>
+</Sheet>

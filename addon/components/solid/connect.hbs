@@ -1,0 +1,38 @@
+{{! Signed out of Solid: what it is, the three steps, where you will sign in, and the button. }}
+<div class="solid-connect" data-test-solid-connect>
+    <div class="solid-connect-head">
+        <SolidBrandIcon @options={{hash width=52 height=52}} />
+        <div>
+            <h2 class="solid-connect-title">Connect Fleetbase to your Solid pod</h2>
+            <p class="solid-muted">A Solid pod is personal data storage you control. Sign in with your WebID to browse it and write your Fleet-Ops records to it as linked data.</p>
+        </div>
+    </div>
+    <ol class="solid-steps">
+        <li>
+            <span class="solid-step-number">Step 1</span>
+            <span class="solid-step-title">Sign in with Solid</span>
+            <span class="solid-muted">You approve Fleetbase on your Solid server’s own page. Fleetbase never sees your Solid password.</span>
+        </li>
+        <li>
+            <span class="solid-step-number">Step 2</span>
+            <span class="solid-step-title">Browse your pod</span>
+            <span class="solid-muted">Folders and files, with previews. Create folders and delete what you no longer need.</span>
+        </li>
+        <li>
+            <span class="solid-step-number">Step 3</span>
+            <span class="solid-step-title">Export records</span>
+            <span class="solid-muted">Vehicles, drivers, contacts and orders become linked data in your pod.</span>
+        </li>
+    </ol>
+    {{#if @error}}
+        <InfoBlock @type="warning" @icon="triangle-exclamation" @text={{@error}} data-test-solid-connect-error />
+    {{/if}}
+    <div class="solid-connect-action">
+        <span class="solid-connect-where">
+            <span class="solid-muted">You will sign in at</span>
+            <span class="solid-mono">{{or @server "the Solid server set in System admin"}}</span>
+            <span class="solid-muted">Your pod is elsewhere? An administrator changes it in System admin › Solid.</span>
+        </span>
+        <Button @type="primary" @size="lg" @icon="right-to-bracket" @text="Sign in with Solid" @onClick={{@onSignIn}} @isLoading={{@isSigningIn}} data-test-solid-sign-in />
+    </div>
+</div>

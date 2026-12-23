@@ -35,6 +35,17 @@ class ResourceSyncService
         'orders'   => [Order::class, 'Order', 'Orders'],
     ];
 
+    /** What lets a user export at all. */
+    public const EXPORT_PERMISSION = 'solid export pod';
+
+    /** What a user needs, besides EXPORT_PERMISSION, to export each type: the right to list it. */
+    public const LIST_PERMISSIONS = [
+        'vehicles' => 'fleet-ops list vehicle',
+        'drivers'  => 'fleet-ops list driver',
+        'contacts' => 'fleet-ops list contact',
+        'orders'   => 'fleet-ops list order',
+    ];
+
     /** Most records of one type exported in a single request. */
     public const MAX_PER_TYPE = 1000;
 
@@ -103,6 +114,27 @@ class ResourceSyncService
         }
 
         return $result;
+    }
+
+    /**
+     * The types a user may export: every type for a system administrator; otherwise none
+     * without EXPORT_PERMISSION, and with it those whose list permission they have.
+     *
+     * @param callable(string): bool $can whether the user has a permission
+     *
+     * @return list<string>
+     */
+    public static function permittedTypes(callable $can, bool $isAdmin): array
+    {
+        $types = array_keys(self::RESOURCE_TYPES);
+        if ($isAdmin) {
+            return $types;
+        }
+        if (!$can(self::EXPORT_PERMISSION)) {
+            return [];
+        }
+
+        return array_values(array_filter($types, static fn (string $type) => $can(self::LIST_PERMISSIONS[$type])));
     }
 
     /**

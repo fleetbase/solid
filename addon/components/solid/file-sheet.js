@@ -10,7 +10,7 @@ import { kindLabel, isTurtle, formatBytes, formatModified } from '../../utils/po
  * The document beside the pod list: its details, actions and a preview. Text is shown up to
  * 256 KB (the API's limit); Turtle is highlighted.
  */
-export default class SolidFilePreviewComponent extends Component {
+export default class SolidFileSheetComponent extends Component {
     @service fetch;
     @service notifications;
     @tracked file = null;

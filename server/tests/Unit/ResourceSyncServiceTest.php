@@ -58,4 +58,26 @@ class ResourceSyncServiceTest extends OidcTestCase
             $this->assertNotSame('', $label);
         }
     }
+
+    public function testOnlyTheTypesAUserMayListCanBeExported(): void
+    {
+        $granted = fn (array $permissions) => fn (string $permission) => in_array($permission, $permissions, true);
+
+        // A system administrator exports everything, whatever their policies say.
+        $this->assertSame(['vehicles', 'drivers', 'contacts', 'orders'], ResourceSyncService::permittedTypes($granted([]), true));
+
+        // Without the Solid export permission, nothing, even with every list permission.
+        $this->assertSame([], ResourceSyncService::permittedTypes($granted(array_values(ResourceSyncService::LIST_PERMISSIONS)), false));
+
+        // With it, only the kinds they can list.
+        $this->assertSame(
+            ['drivers', 'orders'],
+            ResourceSyncService::permittedTypes($granted(['solid export pod', 'fleet-ops list driver', 'fleet-ops list order']), false)
+        );
+    }
+
+    public function testEveryExportableTypeNeedsAListPermission(): void
+    {
+        $this->assertSame(array_keys(ResourceSyncService::RESOURCE_TYPES), array_keys(ResourceSyncService::LIST_PERMISSIONS));
+    }
 }

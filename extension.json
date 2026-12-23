@@ -1,6 +1,6 @@
 {
     "name": "Solid",
-    "version": "0.1.3",
+    "version": "0.2.0",
     "description": "Solid Protocol Extension to Store and Share Data with Fleetbase",
     "repository": "https://github.com/fleetbase/solid",
     "license": "AGPL-3.0-or-later",
@@ -8,8 +8,11 @@
     "engine": "package.json",
     "api": "composer.json",
     "compat": {
-        "console": ">=0.9.0 <1.0.0",
-        "api": "^2.0"
+        "console": ">=0.10.0 <1.0.0",
+        "api": "^2.1",
+        "extensions": {
+            "@fleetbase/fleetops-engine": ">=0.8.0 <0.9.0"
+        }
     },
     "listing": {
         "subtitle": "Store and share Fleetbase data in Solid pods",
@@ -43,7 +46,7 @@
             "Write access checked before anything is written to the pod"
         ],
         "setup_steps": [
-            "An admin opens Admin, then Solid Protocol, then Solid Server Config",
+            "An admin opens System admin, then Solid, then Solid server",
             "Pick a public Solid server or enter your server's URL, test the connection, and save",
             "Open Solid from the console header and sign in with your WebID",
             "Open Pod data to browse your pod, or export your Fleet-Ops records into it"

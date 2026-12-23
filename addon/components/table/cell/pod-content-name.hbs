@@ -1,14 +1,8 @@
-<a
-    href="javascript:;"
-    {{on "click" this.onClick}}
-    class="inline-flex items-center {{if @row.isActive 'font-semibold text-blue-600 dark:text-blue-400'}} {{@column.anchorClass}}"
-    aria-current={{if @row.isActive "true"}}
-    ...attributes
->
+<button type="button" class="solid-name {{if @row.isActive 'is-active'}}" aria-current={{if @row.isActive "true"}} title={{@value}} {{on "click" this.onClick}} ...attributes>
     {{#if (eq @row.type "folder")}}
-        <FaIcon @icon="folder" @size="sm" class="mr-2 text-amber-500" />
+        <FaIcon @icon="folder" class="solid-name-folder" />
     {{else}}
-        <FaIcon @icon="file-lines" @size="sm" class="mr-2 {{if @row.isActive 'text-blue-500' 'text-violet-400'}}" />
+        <FaIcon @icon="file-lines" class="solid-name-file" />
     {{/if}}
-    <span class={{@column.anchorSpanClass}}>{{or @value "-"}}</span>
-</a>
+    <span>{{or @value "-"}}</span>
+</button>

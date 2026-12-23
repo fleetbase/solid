@@ -1,0 +1,89 @@
+{{! Export Fleet-Ops records into the folder on screen. Kinds the user may not export are shown, off, with why; after the export the sheet shows what was written and what failed. }}
+<Sheet @title={{if @state.result @state.resultTitle "Export Fleet-Ops records"}} @width="md" @onClose={{@onClose}} class="solid-export-sheet" data-test-solid-export-sheet>
+    <:body>
+        <div class="solid-sheet-body">
+            {{#if @state.result}}
+                <p class="solid-muted">Into {{@state.folderLabel}}. Exporting again overwrites the same documents, so it is safe to repeat.</p>
+                <ul class="solid-kinds" data-test-solid-export-result>
+                    {{#each @state.resultRows as |row|}}
+                        <li class="solid-kind">
+                            <FaIcon @icon={{if row.ok "circle-check" "circle-exclamation"}} class={{if row.ok "solid-ok" "solid-critical"}} />
+                            <span class="solid-kind-text">
+                                <span class="solid-kind-name">{{row.label}}</span>
+                                {{#each row.lines as |line|}}
+                                    <span class="solid-kind-sub">{{line}}</span>
+                                {{/each}}
+                            </span>
+                        </li>
+                    {{/each}}
+                </ul>
+            {{else if @state.nothingAllowed}}
+                <EmptyState
+                    @compact={{true}}
+                    @icon="lock"
+                    @tone="neutral"
+                    @title="You can’t export records"
+                    @description="Exporting needs the Solid export permission and the Fleet-Ops permission to list what you export. An administrator can give you both in IAM."
+                />
+            {{else}}
+                <p class="solid-muted">Each record becomes its own Turtle document that other Solid apps can read.</p>
+                {{#if @state.countError}}
+                    <InfoBlock @type="warning" @icon="triangle-exclamation" @text="The records could not be counted: {{@state.countError}} You can still export." />
+                {{/if}}
+                <ul class="solid-kinds" aria-busy={{if @state.isCounting "true" "false"}}>
+                    {{#each @state.kinds as |kind|}}
+                        <li>
+                            <label class="solid-kind is-choice {{if kind.disabled 'is-disabled'}}" data-test-solid-export-kind={{kind.key}}>
+                                <input
+                                    type="checkbox"
+                                    class="form-checkbox"
+                                    checked={{kind.checked}}
+                                    disabled={{or kind.disabled @state.isCounting}}
+                                    {{on "change" (fn this.toggle kind.key)}}
+                                />
+                                <span class="solid-kind-text">
+                                    <span class="solid-kind-name">{{kind.label}}</span>
+                                    <span class="solid-kind-sub">{{kind.description}}</span>
+                                </span>
+                                <span class="solid-kind-count">{{if @state.isCounting "Counting…" kind.countLabel}}</span>
+                            </label>
+                        </li>
+                    {{/each}}
+                </ul>
+                <div class="solid-export-layout">
+                    <span class="solid-muted">Written into <strong>{{@state.folderLabel}}</strong>{{#if @state.layout.length}} as{{/if}}</span>
+                    {{#if @state.layout.length}}
+                        <ul class="solid-mono">
+                            {{#each @state.layout as |line|}}
+                                <li><span>{{line.folder}}</span><span class="solid-muted">{{line.documents}}</span></li>
+                            {{/each}}
+                        </ul>
+                    {{else}}
+                        <span class="solid-muted">Choose at least one kind of record above.</span>
+                    {{/if}}
+                </div>
+            {{/if}}
+        </div>
+    </:body>
+    <:footer>
+        <div class="solid-sheet-footer">
+            {{#if @state.result}}
+                <Button @text="Close" @onClick={{@onClose}} />
+                <Button @type="primary" @icon="folder-open" @text={{@state.acceptText}} @onClick={{@onOpenFolder}} />
+            {{else}}
+                <Button @text="Cancel" @onClick={{@onClose}} />
+                {{#unless @state.nothingAllowed}}
+                    <Button
+                        @type="primary"
+                        @icon="file-export"
+                        @text={{@state.acceptText}}
+                        @isLoading={{@isRunning}}
+                        @disabled={{not @state.canExport}}
+                        @onClick={{@onExport}}
+                        data-test-solid-export-run
+                    />
+                {{/unless}}
+            {{/if}}
+        </div>
+    </:footer>
+</Sheet>
